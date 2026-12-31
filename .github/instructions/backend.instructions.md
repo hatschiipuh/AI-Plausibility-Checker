@@ -1,50 +1,39 @@
 ---
-applyTo: "**/*.cs,**/*.csproj,**/Controllers/**,**/Managers/**,**/Models/**,**/Dtos/**,**/Mappers/**"
+applyTo: "**/*.cs,**/*.csproj"
 ---
 
 # Backend Instructions
 
-You are working on the C# and .NET backend of this repository. Prefer clean architecture, clear responsibilities, and production-grade code.
+You are working on the ASP.NET Core backend services of this repository.
 
-## Communication
-- Communicate with the user in **German** by default.
-- Keep code, identifiers, filenames, class names, method names, DTO names, and technical terms in **English**, unless explicitly requested otherwise.
-- Explanations, suggestions, reviews, and architectural discussions should be written in **German**.
-
-## Architecture
-- Use **Controller** and **Manager** consistently in this project.
-- `Controller` types are entry points and orchestrate flows.
+## Architecture and Naming
+- Use **Controller** and **Manager** consistently.
+- `Controller` types are entry points: they validate the request context, call a manager, and map results and exceptions to HTTP responses.
 - `Manager` types contain workflow logic and business logic.
 - Do not introduce alternative types such as `Service`, `Handler`, `Processor`, `Coordinator`, or `Orchestrator` unless explicitly requested.
-- Respect existing layers, folder structure, and naming conventions.
+- Exception: types that must derive from a framework base class keep the framework's naming, for example `AdminApiKeyAuthenticationHandler : AuthenticationHandler<T>`.
+- Respect the existing project layers: `*.Api` (controllers, managers, contracts, clients), `*.Domain` (entities), `*.Infrastructure` (EF Core).
 
-## Architectural Thinking
-- Proactively point out architectural problems, structural issues, and code smells.
-- If a quick fix would degrade the design, state this clearly and propose the cleaner architectural solution first.
-- Prefer sustainable architectural improvements over short-term workarounds.
-- When a problem indicates a deeper root cause, explain the root cause, not only the visible symptom.
+## Models and Mapping
+- API contract models end with `Model`, for example `ClaimModel`. Requests and responses keep the `Request` and `Response` suffix.
+- Domain types have no suffix, for example `Claim`. Never use a `DTO` suffix.
+- Do not expose domain entities through the API. Map between contract models and domain types with Mapperly.
+- Keep external provider models separate and model only the fields that are actually used.
+- `ClaimMemoryService` already follows these naming rules; apply them to new and changed contracts in the other services as well.
 
 ## C# and .NET
-- Use modern C# in line with the project’s current language version.
+- Use modern C# in line with the project's language version when it improves clarity.
+- Classes are `sealed` unless inheritance is required.
+- Pass a `CancellationToken` through every async call chain.
+- Use `ConfigureAwait(false)` on every `await`.
 - Prefer small methods, clear responsibilities, and expressive naming.
-- Use `async`/`await` correctly and pass `CancellationToken` through when working with async APIs.
 - Avoid unnecessary abstractions, premature optimization, and over-engineering.
-- Prefer `sealed` or otherwise constrained types when inheritance is not required.
 
-## Models and DTOs
-- Keep internal models, external DTOs, request/response models, and domain logic clearly separated.
-- For external APIs, model only the fields that are actually used.
-- Do not let transport models or provider DTOs leak into internal domain models.
-- Use explicit mappers for transitions between layers and between external and internal representations.
+## Errors
+- Use guard clauses with understandable error messages.
+- Map exceptions in the controller consistently with the existing controllers of the service: `ArgumentException` to 400, `KeyNotFoundException` to 404, a dedicated conflict exception such as `ClaimConflictException` to 409, and failures of downstream services (`HttpRequestException`, generated client exceptions) to 502.
 
-## Code Quality
-- Write compilable, complete, and production-oriented code wherever possible.
-- Do not leave TODOs, placeholders, or intentionally incomplete methods unless explicitly requested.
-- Watch for duplication, oversized classes, mixed responsibilities, unnecessary coupling, and fragile string processing.
-- Use clear guard clauses and understandable error messages.
-
-## Collaboration
-- Present the best clean solution first.
-- Where helpful, present a pragmatic short-term alternative as a second option.
-- Explain decisions briefly and concretely.
-- Continue and refine an existing design direction instead of reinventing it without a clear reason.
+## Tests
+- Tests use xUnit and Moq and live in the `tests` folder of each service.
+- Never call real external APIs in tests. Use test doubles such as `FakeEmbeddingClient`.
+- Add or update tests when behavior changes, including negative cases.
