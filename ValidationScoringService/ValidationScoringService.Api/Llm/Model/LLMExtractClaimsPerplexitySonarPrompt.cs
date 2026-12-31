@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public static class LLMExtractClaimsPerplexitySonarPrompt
 {
     public const string SYSTEMTASK = """

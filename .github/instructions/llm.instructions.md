@@ -11,7 +11,7 @@ For detailed guidance, use the `llm-integration` skill in `.github/skills/llm-in
 ## Core Rules
 - Prefer structured outputs with a JSON schema whenever responses are processed by code.
 - Validate every LLM response before further processing: required fields, types, ranges, enum values, and null cases.
-- Treat missing or invalid fields as an error. Fail loudly and log the reason without logging prompts, claim texts, or user answers.
+- Treat missing or invalid fields as an error. Throw `LLMResponseException` (mapped to 502), log the reason, and never log prompts, claim texts, or user answers.
 - Do not parse LLM output with regex or ad-hoc string handling.
 
 ## Security

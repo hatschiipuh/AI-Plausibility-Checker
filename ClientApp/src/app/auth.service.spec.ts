@@ -7,7 +7,7 @@ import {
   LoginRequest,
   RegisterRequest,
   SwaggerException,
-  User,
+  UserModel,
 } from './api/business-service-client';
 import { AuthService } from './auth.service';
 
@@ -23,7 +23,7 @@ describe('AuthService', () => {
   let meDELETE: Mock<BusinessServiceClient['meDELETE']>;
 
   const accessTokenStorageKey = 'accessToken';
-  const user = new User({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' });
+  const user = new UserModel({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' });
 
   beforeEach(() => {
     register = vi.fn<BusinessServiceClient['register']>();

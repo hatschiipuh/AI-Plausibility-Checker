@@ -1,15 +1,13 @@
 ﻿
 using BusinessService.Api.Clients.ValidationScoringService;
 using BusinessService.Api.Contracts;
+using BusinessService.Domain;
 using BusinessService.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Moq;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 using Memory = BusinessService.Api.Clients.ClaimMemoryService;
-using User = BusinessService.Domain.User;
-using Validation = BusinessService.Domain.Validation;
-using ValidationStep = BusinessService.Domain.ValidationStep;
 namespace BusinessService.Api.Managers.Tests;
 
 public sealed class BusinessServiceManagerTests
@@ -209,7 +207,7 @@ public sealed class BusinessServiceManagerTests
             {
                 Claims =
                 [
-                    new VSExtractedClaim
+                    new VSExtractedClaimModel
                     {
                         Category = VSClaimCategory.Location,
                         Subject = VSClaimSubject.Self,
@@ -243,6 +241,19 @@ public sealed class BusinessServiceManagerTests
         var claim = Assert.Single(created!.Claims);
         Assert.Equal(savedStep.Id, claim.CreatedInStepId);
         Assert.Equal(validation.Id, claim.CreatedInValidationId);
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_ThrowsConflictException_WhenValidationIsCompleted()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        validation.IsCompleted = true;
+        await dbContext.SaveChangesAsync();
+        var manager = CreateManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
+
+        await Assert.ThrowsAsync<ConflictException>(() => manager.ValidateStepAsync(validation.UserId, validation.Id,
+            new ValidateStepRequest { Inquiry = "Where?", UserAnswer = "Berlin" }, CancellationToken.None));
     }
 
     private static BusinessServiceManager CreateManager(BusinessDbContext dbContext, IValidationScoringServiceClient scoringClient)

@@ -1,6 +1,9 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
 
-public class LLMValidationPerplexitySonarPromptBuilder
+namespace ValidationScoringService.Api.Llm.Builder;
+
+public sealed class LLMValidationPerplexitySonarPromptBuilder
 {
     public static LLMValidationPerplexitySonarPrompt Build(VSScoreStepRequest request)
     {

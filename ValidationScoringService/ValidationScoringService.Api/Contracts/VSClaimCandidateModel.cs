@@ -1,6 +1,6 @@
 namespace ValidationScoringService.Api.Contracts;
 
-public sealed class VSClaimCandidate
+public sealed class VSClaimCandidateModel
 {
     public Guid Id { get; set; }
     public string Text { get; set; } = string.Empty;

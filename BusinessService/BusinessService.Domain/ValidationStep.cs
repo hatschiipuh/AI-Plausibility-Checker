@@ -2,7 +2,7 @@ using System;
 
 namespace BusinessService.Domain;
 
-public class ValidationStep
+public sealed class ValidationStep
 {
     public Guid Id { get; set; }
 

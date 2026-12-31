@@ -1,5 +1,8 @@
 using System.Globalization;
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
+
+namespace ValidationScoringService.Api.Llm;
 
 public static class LLMExtractClaimsResultValidator
 {
@@ -9,7 +12,7 @@ public static class LLMExtractClaimsResultValidator
     {
         if (result?.Claims is null)
         {
-            throw new InvalidOperationException("The claim extraction response contains no claim list.");
+            throw new LLMResponseException("The claim extraction response contains no claim list.");
         }
 
         return new LLMExtractClaimsResult

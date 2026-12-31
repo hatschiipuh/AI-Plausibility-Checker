@@ -1,3 +1,5 @@
+using BusinessService.Api.Extensions;
+
 namespace BusinessService.Api.Managers;
 
 // Serializes ValidateStep and account deletion per user. Without it, a ValidateStep that is
@@ -10,10 +12,7 @@ public sealed class UserOperationManager
 
     public async Task<UserOperationLease> AcquireAsync(Guid userId, CancellationToken cancellationToken)
     {
-        if (userId == Guid.Empty)
-        {
-            throw new ArgumentException("A valid user ID is required.", nameof(userId));
-        }
+        ArgumentException.ThrowIfEmpty(userId);
 
         UserOperationLock entry;
         lock (gate)

@@ -1,4 +1,6 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Model;
 
 namespace ValidationScoringService.Api.Tests.Llm;
 
@@ -38,7 +40,7 @@ public sealed class LLMResultModelValidatorTests
     [Theory]
     [InlineData(-0.1)]
     [InlineData(1.1)]
-    public void Validate_WithScoreOutsideAllowedRange_ThrowsInvalidOperationException(
+    public void Validate_WithScoreOutsideAllowedRange_ThrowsLLMResponseException(
         double score)
     {
         var result = new LLMResultModel
@@ -48,12 +50,12 @@ public sealed class LLMResultModelValidatorTests
             IsFinal = true
         };
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<LLMResponseException>(
             () => LLMResultModelValidator.Validate(result));
     }
 
     [Fact]
-    public void Validate_WithNaNScore_ThrowsInvalidOperationException()
+    public void Validate_WithNaNScore_ThrowsLLMResponseException()
     {
         var result = new LLMResultModel
         {
@@ -62,12 +64,12 @@ public sealed class LLMResultModelValidatorTests
             IsFinal = true
         };
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<LLMResponseException>(
             () => LLMResultModelValidator.Validate(result));
     }
 
     [Fact]
-    public void Validate_WithoutExplanation_ThrowsInvalidOperationException()
+    public void Validate_WithoutExplanation_ThrowsLLMResponseException()
     {
         var result = new LLMResultModel
         {
@@ -75,12 +77,12 @@ public sealed class LLMResultModelValidatorTests
             IsFinal = true
         };
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<LLMResponseException>(
             () => LLMResultModelValidator.Validate(result));
     }
 
     [Fact]
-    public void Validate_WithNonFinalResultWithoutNextInquiry_ThrowsInvalidOperationException()
+    public void Validate_WithNonFinalResultWithoutNextInquiry_ThrowsLLMResponseException()
     {
         var result = new LLMResultModel
         {
@@ -89,7 +91,7 @@ public sealed class LLMResultModelValidatorTests
             IsFinal = false
         };
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<LLMResponseException>(
             () => LLMResultModelValidator.Validate(result));
     }
 
@@ -109,7 +111,7 @@ public sealed class LLMResultModelValidatorTests
     }
 
     [Fact]
-    public void Validate_WithOverlongNextInquiry_ThrowsInvalidOperationException()
+    public void Validate_WithOverlongNextInquiry_ThrowsLLMResponseException()
     {
         var result = new LLMResultModel
         {
@@ -119,7 +121,7 @@ public sealed class LLMResultModelValidatorTests
             NextInquiry = new string('q', ValidationInputLimits.MaximumInquiryCharacters + 1)
         };
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<LLMResponseException>(
             () => LLMResultModelValidator.Validate(result));
     }
 

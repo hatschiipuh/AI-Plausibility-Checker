@@ -3,14 +3,14 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 import { AuthService } from '../auth.service';
-import { User } from '../api/business-service-client';
+import { UserModel } from '../api/business-service-client';
 import { AccountMenuComponent } from './account-menu.component';
 
 describe('AccountMenuComponent', () => {
   let fixture: ComponentFixture<AccountMenuComponent>;
   let component: AccountMenuComponent;
   let authService: {
-    currentUser: Mock<() => User | undefined>;
+    currentUser: Mock<() => UserModel | undefined>;
     isAuthenticated: Mock<() => boolean>;
     clearError: Mock<() => void>;
     logout: Mock<() => void>;
@@ -18,7 +18,7 @@ describe('AccountMenuComponent', () => {
   };
   let dialogOpen: Mock<MatDialog['open']>;
 
-  const user = new User({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' });
+  const user = new UserModel({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' });
 
   beforeEach(async () => {
     authService = {

@@ -1,4 +1,5 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Builder;
 using ValidationScoringService.Api.Tests.TestData;
 
 namespace ValidationScoringService.Api.Tests.Llm;
@@ -15,7 +16,7 @@ public sealed class LLMValidationPromptBuilderTests
         request.Inquiries =
         [
             .. Enumerable.Range(0, askedQuestions)
-                .Select(index => new VSScoreStepRequestInquiry
+                .Select(index => new VSInquiryModel
                 {
                     Inquiry = $"Follow-up question {index + 1}",
                     UserAnswer = "Follow-up answer"

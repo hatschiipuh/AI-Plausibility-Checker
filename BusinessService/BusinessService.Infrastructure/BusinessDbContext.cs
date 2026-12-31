@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BusinessService.Infrastructure;
 
-public class BusinessDbContext : DbContext
+public sealed class BusinessDbContext : DbContext
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Validation> Validations => Set<Validation>();

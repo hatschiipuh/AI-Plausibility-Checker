@@ -1,4 +1,7 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
+
+namespace ValidationScoringService.Api.Llm;
 
 public static class LLMResultModelValidator
 {
@@ -13,19 +16,19 @@ public static class LLMResultModelValidator
             || result.Score < 0
             || result.Score > 1)
         {
-            throw new InvalidOperationException(
+            throw new LLMResponseException(
                 "The LLM response contains an invalid score.");
         }
 
         if (string.IsNullOrWhiteSpace(result.Explanation))
         {
-            throw new InvalidOperationException(
+            throw new LLMResponseException(
                 "The LLM response contains no explanation.");
         }
 
         if (result.NextInquiry?.Length > ValidationInputLimits.MaximumInquiryCharacters)
         {
-            throw new InvalidOperationException(
+            throw new LLMResponseException(
                 $"The LLM response contains a follow-up question longer than {ValidationInputLimits.MaximumInquiryCharacters} characters.");
         }
 
@@ -33,7 +36,7 @@ public static class LLMResultModelValidator
             && followUpQuestionAllowed
             && string.IsNullOrWhiteSpace(result.NextInquiry))
         {
-            throw new InvalidOperationException(
+            throw new LLMResponseException(
                 "A non-final LLM response must contain a next inquiry.");
         }
 

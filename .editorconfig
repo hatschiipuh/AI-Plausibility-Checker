@@ -1,0 +1,8 @@
+root = true
+
+[*.cs]
+# Every await in production code uses ConfigureAwait(false).
+dotnet_diagnostic.CA2007.severity = error
+
+[**/tests/**.cs]
+dotnet_diagnostic.CA2007.severity = none

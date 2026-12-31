@@ -1,3 +1,6 @@
+using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Model;
+
 namespace ValidationScoringService.Api.Tests.Llm;
 
 public sealed class LLMExtractClaimsPromptToAgentRequestMapperTests

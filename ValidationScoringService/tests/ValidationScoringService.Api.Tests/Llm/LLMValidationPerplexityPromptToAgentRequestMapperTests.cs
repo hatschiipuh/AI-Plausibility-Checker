@@ -1,3 +1,6 @@
+using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Builder;
+using ValidationScoringService.Api.Llm.Model;
 using ValidationScoringService.Api.Tests.TestData;
 
 namespace ValidationScoringService.Api.Tests.Llm;

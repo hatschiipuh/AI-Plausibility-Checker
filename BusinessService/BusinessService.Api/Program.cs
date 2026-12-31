@@ -1,11 +1,11 @@
 using System.Text;
-using BusinessService.Api.Clients.ValidationScoringService;
 using BusinessService.Api.Clients.ClaimMemoryService;
+using BusinessService.Api.Clients.ValidationScoringService;
 using BusinessService.Api.Managers;
-using BusinessService.Infrastructure;
 using BusinessService.Api.Security;
-using Microsoft.EntityFrameworkCore;
+using BusinessService.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
@@ -26,7 +26,7 @@ builder.Services.AddSwaggerGen(options =>
          Title = "BusinessService API",
          Version = "v1"
      });
- 
+
      options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
      {
          Name = "Authorization",
@@ -36,7 +36,7 @@ builder.Services.AddSwaggerGen(options =>
          In = ParameterLocation.Header,
          Description = "Enter a valid JWT bearer token."
      });
- 
+
      options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
      {
          [new OpenApiSecuritySchemeReference("Bearer", document, null)] = new List<string>()
@@ -69,7 +69,7 @@ builder.Services
              ClockSkew = TimeSpan.Zero
          };
      });
- 
+
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<UserOperationManager>();
 builder.Services.AddScoped<IAuthManager, AuthManager>();

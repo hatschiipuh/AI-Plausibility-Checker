@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Extensions;
 using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Model;
 
 namespace ValidationScoringService.Api.Managers;
 
@@ -26,10 +28,7 @@ public sealed class ValidationScoringManager : IValidationScoringManager
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.ValidationId == Guid.Empty)
-        {
-            throw new ArgumentException("ValidationId must not be empty.", nameof(request));
-        }
+        ArgumentException.ThrowIfEmpty(request.ValidationId);
 
         ValidateConversation(request.Question, request.InitialAnswer, request.Inquiries);
 
@@ -57,7 +56,7 @@ public sealed class ValidationScoringManager : IValidationScoringManager
     }
 
     private static void ValidateConversation(
-        string question, string initialAnswer, List<VSScoreStepRequestInquiry> inquiries)
+        string question, string initialAnswer, List<VSInquiryModel> inquiries)
     {
         if (string.IsNullOrWhiteSpace(question))
         {
@@ -184,7 +183,7 @@ public sealed class ValidationScoringManager : IValidationScoringManager
         }
     }
 
-    private static HashSet<Guid> ValidateSourceAnswers(List<VSSourceAnswer> sourceAnswers)
+    private static HashSet<Guid> ValidateSourceAnswers(List<VSSourceAnswerModel> sourceAnswers)
     {
         var ids = new HashSet<Guid>();
         long length = 0;
@@ -217,9 +216,9 @@ public sealed class ValidationScoringManager : IValidationScoringManager
         && !string.IsNullOrWhiteSpace(text) && text.Length <= ValidationInputLimits.MaximumClaimTextCharacters
         && (validFrom is null || validTo is null || validTo >= validFrom);
 
-    private List<VSClaimJudgment> MapJudgments(VSScoreStepRequest request, List<LLMClaimJudgment>? judgments)
+    private List<VSClaimJudgmentModel> MapJudgments(VSScoreStepRequest request, List<LLMClaimJudgment>? judgments)
     {
-        var result = new List<VSClaimJudgment>();
+        var result = new List<VSClaimJudgmentModel>();
         var expectedCount = request.Candidates.Sum(candidates => candidates.Candidates.Count);
         if (expectedCount == 0)
         {
@@ -256,7 +255,7 @@ public sealed class ValidationScoringManager : IValidationScoringManager
                     continue;
                 }
 
-                result.Add(new VSClaimJudgment
+                result.Add(new VSClaimJudgmentModel
                 {
                     NewClaimIndex = index,
                     CandidateId = candidate.Id,

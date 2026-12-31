@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace BusinessService.Domain;
 
-public class Validation
+public sealed class Validation
 {
     public Guid Id { get; set; }
 

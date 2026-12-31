@@ -14,5 +14,5 @@ public sealed class VSExtractClaimsRequest
 
     [Required]
     [MaxLength(ValidationInputLimits.MaximumFollowUpQuestions)]
-    public List<VSScoreStepRequestInquiry> Inquiries { get; set; } = [];
+    public List<VSInquiryModel> Inquiries { get; set; } = [];
 }

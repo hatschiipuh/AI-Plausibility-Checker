@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMClaimContextPrompt
 {
     public int NewClaimIndex { get; init; }

@@ -1,7 +1,7 @@
 ﻿using BusinessService.Api.Contracts;
+using System.Security.Claims;
 using BusinessService.Api.Controllers;
 using BusinessService.Api.Managers;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -75,19 +75,19 @@ public sealed class BusinessServiceControllerTests
     }
 
     [Fact]
-    public async Task ValidateStepAsync_ReturnsBadRequest_WhenInvalidOperationThrown()
+    public async Task ValidateStepAsync_ReturnsConflict_WhenValidationIsCompleted()
     {
         var userId = Guid.NewGuid();
         managerMock
             .Setup(m => m.ValidateStepAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ValidateStepRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("already completed"));
+            .ThrowsAsync(new ConflictException("already completed"));
 
         var controller = CreateController(userId);
 
         var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { Inquiry = "", UserAnswer = "" }, CancellationToken.None);
 
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
-        Assert.Equal("already completed", badRequest.Value);
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal("already completed", conflict.Value);
     }
 
     private BusinessServiceController CreateController(Guid userId)

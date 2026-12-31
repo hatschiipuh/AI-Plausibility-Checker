@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMExtractedClaim
 {
     public string? Category { get; set; }

@@ -22,9 +22,9 @@ import {
   CreateValidationRequest,
   SwaggerException,
   ValidateStepRequest,
-  Validation,
-  ValidationDetails,
-  ValidationStep,
+  ValidationModel,
+  ValidationDetailsModel,
+  ValidationStepModel,
 } from './api/business-service-client';
 import {
   InquiryDialogComponent,
@@ -62,9 +62,9 @@ export class AppComponent {
   private readonly dialog = inject(MatDialog);
   private isInquiryDialogOpen = false;
 
-  currentValidation?: Validation;
-  validationDetails?: ValidationDetails;
-  steps: ValidationStep[] = [];
+  currentValidation?: ValidationModel;
+  validationDetails?: ValidationDetailsModel;
+  steps: ValidationStepModel[] = [];
   question = '';
   initialAnswer = '';
   lastScore?: number;
@@ -190,7 +190,9 @@ export class AppComponent {
             error,
             'The answer could not be scored. Your input is kept, so you can try again.',
           );
-          this.retryAction = retryAction;
+          // A conflict means the validation is already completed, so retrying cannot succeed.
+          this.retryAction =
+            error instanceof SwaggerException && error.status === 409 ? undefined : retryAction;
           this.changeDetectorRef.markForCheck();
         },
       });
@@ -284,6 +286,10 @@ export class AppComponent {
         return 'Your session has expired. Please log in again.';
       }
 
+      if (error.status === 409) {
+        return 'This validation is already completed. Start a new validation to continue.';
+      }
+
       if (error.status === 502) {
         return 'The scoring service is currently unavailable. Your input is kept, so you can try again.';
       }
@@ -292,7 +298,7 @@ export class AppComponent {
     return fallback;
   }
 
-  private getOpenInquiry(steps: ValidationStep[]): string | undefined {
+  private getOpenInquiry(steps: ValidationStepModel[]): string | undefined {
     const latestUnansweredStep = [...steps]
       .reverse()
       .find((step) => !!step.inquiry?.trim() && !step.userAnswer?.trim());

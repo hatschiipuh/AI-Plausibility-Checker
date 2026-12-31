@@ -1,6 +1,8 @@
 
 using System.Text.Json.Serialization;
 
+namespace ValidationScoringService.Api.Llm;
+
 public sealed class PerplexityAgentInput
 {
     [JsonPropertyName("type")]

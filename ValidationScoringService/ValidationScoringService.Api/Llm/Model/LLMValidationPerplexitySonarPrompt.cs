@@ -1,4 +1,6 @@
-public record LLMValidationPerplexitySonarPrompt
+namespace ValidationScoringService.Api.Llm.Model;
+
+public sealed record LLMValidationPerplexitySonarPrompt
 {
     public const string SYSTEMROLE = "system";
     public const string USERROLE = "user";

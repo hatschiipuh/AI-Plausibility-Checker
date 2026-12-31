@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ValidationScoringService.Api.Contracts;
 
-public class VSScoreStepRequest
+public sealed class VSScoreStepRequest
 {
     public Guid ValidationId { get; set; }
 
@@ -17,11 +17,11 @@ public class VSScoreStepRequest
 
     [Required]
     [MaxLength(ValidationInputLimits.MaximumFollowUpQuestions)]
-    public List<VSScoreStepRequestInquiry> Inquiries { get; set; } = new List<VSScoreStepRequestInquiry>();
+    public List<VSInquiryModel> Inquiries { get; set; } = new List<VSInquiryModel>();
 
-    public List<VSExtractedClaim> NewClaims { get; set; } = [];
+    public List<VSExtractedClaimModel> NewClaims { get; set; } = [];
 
-    public List<VSClaimCandidates> Candidates { get; set; } = [];
+    public List<VSClaimCandidatesModel> Candidates { get; set; } = [];
 
-    public List<VSSourceAnswer> SourceAnswers { get; set; } = [];
+    public List<VSSourceAnswerModel> SourceAnswers { get; set; } = [];
 }

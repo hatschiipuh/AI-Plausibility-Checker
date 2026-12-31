@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BusinessService.Infrastructure.EntityConfigurations;
 
-public class ValidationStepConfiguration : IEntityTypeConfiguration<ValidationStep>
+public sealed class ValidationStepConfiguration : IEntityTypeConfiguration<ValidationStep>
 {
     public void Configure(EntityTypeBuilder<ValidationStep> builder)
     {

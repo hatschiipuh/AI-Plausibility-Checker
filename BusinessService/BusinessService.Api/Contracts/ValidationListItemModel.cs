@@ -1,10 +1,9 @@
 namespace BusinessService.Api.Contracts;
 
-public class Validation
+public sealed class ValidationListItemModel
 {
     public Guid Id { get; set; }
-    public Guid UserId { get; set; }
     public string Question { get; set; } = string.Empty;
-    public string InitialAnswer { get; set; } = string.Empty;
     public bool IsCompleted { get; set; }
+    public DateTime CreatedAt { get; set; }
 }

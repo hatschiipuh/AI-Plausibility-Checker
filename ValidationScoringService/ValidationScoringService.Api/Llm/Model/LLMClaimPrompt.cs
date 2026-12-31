@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMClaimPrompt
 {
     public string Category { get; init; } = string.Empty;

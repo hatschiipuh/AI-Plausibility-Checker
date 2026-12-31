@@ -1,11 +1,11 @@
 using BusinessService.Api.Clients;
 using BusinessService.Api.Clients.ValidationScoringService;
 using BusinessService.Api.Contracts;
+using BusinessService.Api.Extensions;
+using BusinessService.Api.Mappers;
+using BusinessService.Domain;
 using BusinessService.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using DomainUser = BusinessService.Domain.User;
-using DomainValidation = BusinessService.Domain.Validation;
-using DomainValidationStep = BusinessService.Domain.ValidationStep;
 
 namespace BusinessService.Api.Managers;
 
@@ -28,14 +28,11 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         this.userOperationManager = userOperationManager ?? throw new ArgumentNullException(nameof(userOperationManager));
     }
 
-    public async Task<Validation> CreateValidationAsync(Guid currentUserId, CreateValidationRequest request, CancellationToken cancellationToken)
-    {     
+    public async Task<ValidationModel> CreateValidationAsync(Guid currentUserId, CreateValidationRequest request, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (currentUserId == Guid.Empty)
-        {
-            throw new ArgumentException("A valid currentUserId is required.", nameof(currentUserId));
-        }
+        ArgumentException.ThrowIfEmpty(currentUserId);
 
         if (string.IsNullOrWhiteSpace(request.Question) || string.IsNullOrWhiteSpace(request.InitialAnswer))
         {
@@ -56,7 +53,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
                 nameof(request));
         }
 
-        var validation = new DomainValidation
+        var validation = new Validation
         {
             Id = Guid.NewGuid(),
             UserId = currentUserId,
@@ -67,19 +64,16 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         };
 
         dbContext.Validations.Add(validation);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return MapValidation(validation);
+        return ValidationMapper.ToModel(validation);
     }
 
-    public async Task<IReadOnlyList<ValidationListItem>> GetValidationsForCurrentUserAsync(Guid currentUserId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ValidationListItemModel>> GetValidationsForCurrentUserAsync(Guid currentUserId, CancellationToken cancellationToken)
     {
-        if (currentUserId == Guid.Empty)
-        {
-            throw new ArgumentException("A valid currentUserId is required.", nameof(currentUserId));
-        }
+        ArgumentException.ThrowIfEmpty(currentUserId);
 
-        var userExists = await dbContext.Users.AnyAsync(u => u.Id == currentUserId, cancellationToken);
+        var userExists = await dbContext.Users.AnyAsync(u => u.Id == currentUserId, cancellationToken).ConfigureAwait(false);
         if (!userExists)
         {
             throw new KeyNotFoundException("User not found.");
@@ -88,43 +82,31 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         var items = await dbContext.Validations
             .Where(v => v.UserId == currentUserId)
             .OrderByDescending(v => v.CreatedAt)
-            .Select(v => new ValidationListItem
-            {
-                Id = v.Id,
-                Question = v.Question,
-                IsCompleted = v.IsCompleted,
-                CreatedAt = v.CreatedAt
-            })
-            .ToListAsync(cancellationToken);
+            .ProjectToListItemModels()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return items;
     }
 
-   public async Task<ValidationDetails> GetValidationDetailsAsync(Guid currentUserId, Guid validationId, CancellationToken cancellationToken)    
-   {
-        if (validationId == Guid.Empty)
-        {
-            throw new ArgumentException("A valid validationId is required.", nameof(validationId));
-        }
+    public async Task<ValidationDetailsModel> GetValidationDetailsAsync(Guid currentUserId, Guid validationId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfEmpty(validationId);
 
         var validation = await dbContext.Validations
             .Include(v => v.Steps)
-            .FirstOrDefaultAsync(v => v.Id == validationId && v.UserId == currentUserId, cancellationToken);
+            .FirstOrDefaultAsync(v => v.Id == validationId && v.UserId == currentUserId, cancellationToken).ConfigureAwait(false);
 
         if (validation is null)
         {
             throw new KeyNotFoundException("Validation not found.");
         }
 
-        return MapValidationDetails(validation);
+        return ValidationMapper.ToDetailsModel(validation);
     }
 
     public async Task<ValidateStepResponse> ValidateStepAsync(Guid currentUserId, Guid validationId, ValidateStepRequest request, CancellationToken cancellationToken)
     {
-        if (validationId == Guid.Empty)
-        {
-            throw new ArgumentException("A valid validationId is required.", nameof(validationId));
-        }
+        ArgumentException.ThrowIfEmpty(validationId);
 
         ArgumentNullException.ThrowIfNull(request);
 
@@ -150,7 +132,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         using var operation = await userOperationManager.AcquireAsync(currentUserId, cancellationToken).ConfigureAwait(false);
         var validation = await dbContext.Validations
             .Include(v => v.Steps)
-            .FirstOrDefaultAsync(v => v.Id == validationId && v.UserId == currentUserId, cancellationToken);
+            .FirstOrDefaultAsync(v => v.Id == validationId && v.UserId == currentUserId, cancellationToken).ConfigureAwait(false);
 
         if (validation is null)
         {
@@ -165,10 +147,10 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
 
         if (validation.IsCompleted)
         {
-            throw new InvalidOperationException("Validation is already completed.");
+            throw new ConflictException("Validation is already completed.");
         }
 
-        var step = new DomainValidationStep
+        var step = new ValidationStep
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
@@ -188,7 +170,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
 
         var inquiries = orderedSteps
             .Skip(1)
-            .Select(existingStep => new VSScoreStepRequestInquiry
+            .Select(existingStep => new VSInquiryModel
             {
                 Inquiry = existingStep.Inquiry,
                 UserAnswer = existingStep.UserAnswer
@@ -227,7 +209,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
             SourceAnswers = claimMemory.SourceAnswers
         };
 
-        var aiResponse = await validationScoringServiceClient.ScoreStepAsync(aiRequest, cancellationToken);
+        var aiResponse = await validationScoringServiceClient.ScoreStepAsync(aiRequest, cancellationToken).ConfigureAwait(false);
 
         dbContext.ValidationSteps.Add(step);
         step.Score = aiResponse.Score;
@@ -239,7 +221,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
             validation.IsCompleted = true;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         await claimMemoryManager.ApplyAsync(claimMemory, validation.Id, step.Id, aiResponse, cancellationToken).ConfigureAwait(false);
 
@@ -250,50 +232,6 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
             Score = aiResponse.Score,
             AiExplanation = aiResponse.AiExplanation,
             NextInquiry = aiResponse.NextInquiry
-        };
-    }
-
-    private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
-
-    private static User MapUser(DomainUser user) => new()
-    {
-        Id = user.Id,
-        Email = user.Email,
-        DisplayName = user.DisplayName
-    };
-
-    private static Validation MapValidation(DomainValidation validation) => new()
-    {
-        Id = validation.Id,
-        UserId = validation.UserId,
-        Question = validation.Question,
-        InitialAnswer = validation.InitialAnswer,
-        IsCompleted = validation.IsCompleted
-    };
-
-    private static ValidationDetails MapValidationDetails(DomainValidation validation)
-    {
-        return new ValidationDetails
-        {
-            Id = validation.Id,
-            UserId = validation.UserId,
-            Question = validation.Question,
-            InitialAnswer = validation.InitialAnswer,
-            IsCompleted = validation.IsCompleted,
-            CreatedAt = validation.CreatedAt,
-            Steps = validation.Steps
-                .OrderBy(step => step.CreatedAt)
-                .Select(step => new ValidationStep
-                {
-                    Id = step.Id,
-                    CreatedAt = step.CreatedAt,
-                    Inquiry = step.Inquiry,
-                    UserAnswer = step.UserAnswer,
-                    Score = step.Score,
-                    AiExplanation = step.AiExplanation,
-                    IsFinal = step.IsFinal
-                })
-                .ToList()
         };
     }
 }

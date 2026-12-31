@@ -1,5 +1,8 @@
 using System.Globalization;
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
+
+namespace ValidationScoringService.Api.Llm;
 
 public static class LLMExtractClaimsResponseMapper
 {
@@ -10,7 +13,7 @@ public static class LLMExtractClaimsResponseMapper
 
         return new VSExtractClaimsResponse
         {
-            Claims = validatedResult.Claims.Select(claim => new VSExtractedClaim
+            Claims = validatedResult.Claims.Select(claim => new VSExtractedClaimModel
             {
                 Category = Enum.Parse<VSClaimCategory>(claim.Category!, true),
                 Subject = Enum.Parse<VSClaimSubject>(claim.Subject!, true),

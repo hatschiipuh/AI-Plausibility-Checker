@@ -5,7 +5,7 @@ import {
   LoginRequest,
   RegisterRequest,
   SwaggerException,
-  User
+  UserModel
 } from './api/business-service-client';
 
 const accessTokenStorageKey = 'accessToken';
@@ -18,7 +18,7 @@ const accessTokenStorageKey = 'accessToken';
 export class AuthService {
   private readonly client = inject(BusinessServiceClient);
 
-  private readonly currentUserSignal = signal<User | undefined>(undefined);
+  private readonly currentUserSignal = signal<UserModel | undefined>(undefined);
   private readonly errorMessageSignal = signal<string | undefined>(undefined);
   private readonly isLoadingSignal = signal(false);
 

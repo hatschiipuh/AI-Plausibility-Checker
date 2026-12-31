@@ -1,5 +1,6 @@
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Managers;
+using BusinessService.Domain;
 using BusinessService.Infrastructure;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -8,9 +9,6 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Memory = BusinessService.Api.Clients.ClaimMemoryService;
 using Scoring = BusinessService.Api.Clients.ValidationScoringService;
-using User = BusinessService.Domain.User;
-using Validation = BusinessService.Domain.Validation;
-using ValidationStep = BusinessService.Domain.ValidationStep;
 
 namespace BusinessService.Api.Managers.Tests;
 
@@ -28,7 +26,7 @@ public sealed class ClaimMemoryManagerTests
         var manager = CreateManager(dbContext, scoring.Object, Mock.Of<Memory.IClaimMemoryServiceClient>());
 
         await manager.PrepareAsync(Guid.NewGuid(), "Question", "Initial answer",
-            [new Scoring.VSScoreStepRequestInquiry { Inquiry = "And before?", UserAnswer = "Hamburg." }], CancellationToken.None);
+            [new Scoring.VSInquiryModel { Inquiry = "And before?", UserAnswer = "Hamburg." }], CancellationToken.None);
 
         Assert.NotNull(request);
         Assert.Equal("Question", request.Question);
@@ -252,8 +250,8 @@ public sealed class ClaimMemoryManagerTests
         Assert.Equal("User lives in Berlin", Assert.Single(created!.Claims).Text);
     }
 
-    private static List<Scoring.VSScoreStepRequestInquiry> FollowUp() =>
-        [new Scoring.VSScoreStepRequestInquiry { Inquiry = "Inquiry", UserAnswer = "Answer" }];
+    private static List<Scoring.VSInquiryModel> FollowUp() =>
+        [new Scoring.VSInquiryModel { Inquiry = "Inquiry", UserAnswer = "Answer" }];
 
     private static ClaimMemoryManager CreateManager(
         BusinessDbContext dbContext, Scoring.IValidationScoringServiceClient scoring, Memory.IClaimMemoryServiceClient memory) =>
@@ -331,7 +329,7 @@ public sealed class ClaimMemoryManagerTests
     private static BusinessDbContext CreateDbContext() =>
         new(new DbContextOptionsBuilder<BusinessDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
-    private static Scoring.VSExtractedClaim Claim(string text) => new()
+    private static Scoring.VSExtractedClaimModel Claim(string text) => new()
     {
         Category = Scoring.VSClaimCategory.Location,
         Subject = Scoring.VSClaimSubject.Self,

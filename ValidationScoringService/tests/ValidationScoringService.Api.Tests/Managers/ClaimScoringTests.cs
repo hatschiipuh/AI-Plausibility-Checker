@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Builder;
+using ValidationScoringService.Api.Llm.Model;
 using ValidationScoringService.Api.Managers;
 using ValidationScoringService.Api.Tests.TestData;
 
@@ -111,7 +113,7 @@ public sealed class ClaimScoringTests
     public async Task UnreferencedSourceAnswerIsRejected()
     {
         var request = RequestWithCandidate(Guid.NewGuid());
-        request.SourceAnswers.Add(new VSSourceAnswer { Id = Guid.NewGuid(), Inquiry = "Question?", Answer = "Unrelated answer." });
+        request.SourceAnswers.Add(new VSSourceAnswerModel { Id = Guid.NewGuid(), Inquiry = "Question?", Answer = "Unrelated answer." });
 
         await AssertRejectedAsync(request);
     }
@@ -125,12 +127,12 @@ public sealed class ClaimScoringTests
         for (var index = 0; index < 3; index++)
         {
             var id = Guid.NewGuid();
-            request.SourceAnswers.Add(new VSSourceAnswer
+            request.SourceAnswers.Add(new VSSourceAnswerModel
             {
                 Id = id,
                 Answer = new string('a', ValidationInputLimits.MaximumUserAnswerCharacters)
             });
-            request.Candidates[0].Candidates.Add(new VSClaimCandidate
+            request.Candidates[0].Candidates.Add(new VSClaimCandidateModel
             {
                 Id = Guid.NewGuid(),
                 Category = VSClaimCategory.Location,
@@ -148,7 +150,7 @@ public sealed class ClaimScoringTests
     public async Task SourceAnswersWithoutNewClaimsAreRejected()
     {
         var request = AiScoreStepRequestBuilder.CreateValidRequest();
-        request.SourceAnswers = [new VSSourceAnswer { Id = Guid.NewGuid(), Inquiry = "Question?", Answer = "Answer." }];
+        request.SourceAnswers = [new VSSourceAnswerModel { Id = Guid.NewGuid(), Inquiry = "Question?", Answer = "Answer." }];
 
         await AssertRejectedAsync(request);
     }
@@ -186,7 +188,7 @@ public sealed class ClaimScoringTests
         {
             Question = "Question?",
             InitialAnswer = "Initial answer",
-            Inquiries = [new VSScoreStepRequestInquiry { Inquiry = "And before?", UserAnswer = " " }]
+            Inquiries = [new VSInquiryModel { Inquiry = "And before?", UserAnswer = " " }]
         });
     }
 
@@ -197,7 +199,7 @@ public sealed class ClaimScoringTests
         {
             Question = "Question?",
             InitialAnswer = new string('a', ValidationInputLimits.MaximumInitialAnswerCharacters),
-            Inquiries = Enumerable.Range(0, 5).Select(_ => new VSScoreStepRequestInquiry
+            Inquiries = Enumerable.Range(0, 5).Select(_ => new VSInquiryModel
             {
                 Inquiry = "Inquiry?",
                 UserAnswer = new string('b', ValidationInputLimits.MaximumUserAnswerCharacters)
@@ -233,10 +235,10 @@ public sealed class ClaimScoringTests
     {
         var sourceAnswerId = Guid.NewGuid();
         var request = AiScoreStepRequestBuilder.CreateValidRequest();
-        request.SourceAnswers = [new VSSourceAnswer { Id = sourceAnswerId, Inquiry = "Wo hast du früher gewohnt?", Answer = "Ich habe in München gewohnt." }];
+        request.SourceAnswers = [new VSSourceAnswerModel { Id = sourceAnswerId, Inquiry = "Wo hast du früher gewohnt?", Answer = "Ich habe in München gewohnt." }];
         request.NewClaims =
         [
-            new VSExtractedClaim
+            new VSExtractedClaimModel
             {
                 Category = VSClaimCategory.Location,
                 Subject = VSClaimSubject.Self,
@@ -245,11 +247,11 @@ public sealed class ClaimScoringTests
         ];
         request.Candidates =
         [
-            new VSClaimCandidates
+            new VSClaimCandidatesModel
             {
                 Candidates =
                 [
-                    new VSClaimCandidate
+                    new VSClaimCandidateModel
                     {
                         Id = candidateId,
                         Category = VSClaimCategory.Location,

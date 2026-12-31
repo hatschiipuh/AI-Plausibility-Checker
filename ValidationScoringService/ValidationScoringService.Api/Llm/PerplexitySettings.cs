@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+namespace ValidationScoringService.Api.Llm;
+
 public sealed class PerplexitySettings
 {
     public static IReadOnlyCollection<string> SupportedModels { get; } =
@@ -13,8 +15,8 @@ public sealed class PerplexitySettings
     public string BaseUrl { get; set; } = "https://api.perplexity.ai";
 
     [Required]
-    
-    public string Model  { get; set; } = "perplexity/sonar";
+
+    public string Model { get; set; } = "perplexity/sonar";
 
     public static bool IsSupportedModel(string? model)
     {

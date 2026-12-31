@@ -1,6 +1,6 @@
 namespace ValidationScoringService.Api.Contracts;
 
-public sealed class VSSourceAnswer
+public sealed class VSSourceAnswerModel
 {
     public Guid Id { get; set; }
     public string Inquiry { get; set; } = string.Empty;

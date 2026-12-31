@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Controllers;
+using ValidationScoringService.Api.Llm;
 using ValidationScoringService.Api.Managers;
 using ValidationScoringService.Api.Tests.TestData;
 
@@ -69,10 +70,10 @@ public sealed class ValidationScoringControllerTests
     }
 
     [Fact]
-    public async Task ScoreStepAsync_WhenManagerThrowsInvalidOperationException_ReturnsInternalServerError()
+    public async Task ScoreStepAsync_WhenLlmResponseIsInvalid_ReturnsBadGateway()
     {
         var request = AiScoreStepRequestBuilder.CreateValidRequest();
-        var exception = new InvalidOperationException("Currently unavailable");
+        var exception = new LLMResponseException("Perplexity Agent API returned no content.");
         var managerMock = new Mock<IValidationScoringManager>(MockBehavior.Strict);
         managerMock
             .Setup(manager => manager.ScoreStepAsync(request, CancellationToken.None))
@@ -83,9 +84,23 @@ public sealed class ValidationScoringControllerTests
         var actionResult = await controller.ScoreStepAsync(request, CancellationToken.None);
 
         var objectResult = Assert.IsType<ObjectResult>(actionResult.Result);
-        Assert.Equal(StatusCodes.Status500InternalServerError, objectResult.StatusCode);
+        Assert.Equal(StatusCodes.Status502BadGateway, objectResult.StatusCode);
         Assert.Equal(exception.Message, objectResult.Value);
         managerMock.VerifyAll();
+    }
+
+    [Fact]
+    public async Task ScoreStepAsync_WhenManagerThrowsInvalidOperationException_DoesNotMapIt()
+    {
+        var request = AiScoreStepRequestBuilder.CreateValidRequest();
+        var managerMock = new Mock<IValidationScoringManager>(MockBehavior.Strict);
+        managerMock
+            .Setup(manager => manager.ScoreStepAsync(request, CancellationToken.None))
+            .ThrowsAsync(new InvalidOperationException("internal"));
+
+        var controller = new ValidationScoringController(managerMock.Object);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => controller.ScoreStepAsync(request, CancellationToken.None));
     }
 
     [Fact]

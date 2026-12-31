@@ -1,7 +1,7 @@
+using System.Security.Claims;
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Controllers;
 using BusinessService.Api.Managers;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -18,7 +18,7 @@ public sealed class AuthControllerTests
         var expectedResponse = new AuthResponse
         {
             AccessToken = "token",
-            User = new User { Id = Guid.NewGuid(), Email = "jane@example.com", DisplayName = "Jane Doe" }
+            User = new UserModel { Id = Guid.NewGuid(), Email = "jane@example.com", DisplayName = "Jane Doe" }
         };
 
         managerMock
@@ -53,11 +53,11 @@ public sealed class AuthControllerTests
     }
 
     [Fact]
-    public async Task RegisterAsync_ReturnsBadRequest_WhenManagerThrowsInvalidOperationException()
+    public async Task RegisterAsync_ReturnsConflict_WhenManagerThrowsConflictException()
     {
         managerMock
             .Setup(m => m.RegisterAsync(It.IsAny<RegisterRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("email already exists"));
+            .ThrowsAsync(new ConflictException("email already exists"));
 
         var controller = CreateController();
 
@@ -65,8 +65,8 @@ public sealed class AuthControllerTests
             new RegisterRequest { Email = "jane@example.com", DisplayName = "Jane Doe", Password = "supersecret123" },
             CancellationToken.None);
 
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
-        Assert.Equal("email already exists", badRequest.Value);
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal("email already exists", conflict.Value);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class AuthControllerTests
         var expectedResponse = new AuthResponse
         {
             AccessToken = "token",
-            User = new User { Id = Guid.NewGuid(), Email = "jane@example.com", DisplayName = "Jane Doe" }
+            User = new UserModel { Id = Guid.NewGuid(), Email = "jane@example.com", DisplayName = "Jane Doe" }
         };
 
         managerMock
@@ -93,11 +93,11 @@ public sealed class AuthControllerTests
     }
 
     [Fact]
-    public async Task LoginAsync_ReturnsBadRequest_WhenManagerThrowsInvalidOperationException()
+    public async Task LoginAsync_ReturnsUnauthorized_WhenCredentialsAreInvalid()
     {
         managerMock
             .Setup(m => m.LoginAsync(It.IsAny<LoginRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("Invalid email or password."));
+            .ThrowsAsync(new UnauthorizedAccessException("Invalid email or password."));
 
         var controller = CreateController();
 
@@ -105,15 +105,15 @@ public sealed class AuthControllerTests
             new LoginRequest { Email = "jane@example.com", Password = "wrong" },
             CancellationToken.None);
 
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
-        Assert.Equal("Invalid email or password.", badRequest.Value);
+        var unauthorized = Assert.IsType<UnauthorizedObjectResult>(result.Result);
+        Assert.Equal("Invalid email or password.", unauthorized.Value);
     }
 
     [Fact]
     public async Task GetCurrentUserAsync_ReturnsOk_WhenUserIsAuthenticated()
     {
         var userId = Guid.NewGuid();
-        var expectedUser = new User { Id = userId, Email = "jane@example.com", DisplayName = "Jane Doe" };
+        var expectedUser = new UserModel { Id = userId, Email = "jane@example.com", DisplayName = "Jane Doe" };
 
         managerMock
             .Setup(m => m.GetCurrentUserAsync(userId, It.IsAny<CancellationToken>()))

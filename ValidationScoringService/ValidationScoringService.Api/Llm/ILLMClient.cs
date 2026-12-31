@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
 
 namespace ValidationScoringService.Api.Llm;
 
