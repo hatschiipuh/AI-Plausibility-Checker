@@ -11,8 +11,8 @@ public record LLMValidationPerplexitySonarPrompt
         Ask no more follow-up questions than the supplied MaximumFollowUpQuestions limit.
         Use FollowUpQuestionsAsked and RemainingFollowUpQuestions as the authoritative question budget.
         If RemainingFollowUpQuestions is zero, set isFinal to true and nextInquiry to null.
-        Detect the language from the Initial Question and use teh same to respond. 
-        If uncerteinty is high about the language, respond in English.";
+        Detect the language from the Initial Question and use the same to respond.
+        If uncertainty is high about the language, respond in English.";
 
     public const string OUTPUTRULES = """
         Always respond with exactly one valid JSON object.
@@ -76,7 +76,7 @@ public record LLMValidationPerplexitySonarPrompt
               possible motive to misrepresent,
               any corroborating or contradicting information, if available
         """,
-        "When credibility cannot be assessed with confidence, The AI should prefer asking clarifying and probing follow‑up questions over assigning a low‑risk score",
+        "When credibility cannot be assessed with confidence, the AI should prefer asking clarifying and probing follow‑up questions over assigning a low‑risk score",
         "The AI should favor open‑ended, detail‑seeking questions (who, what, when, where, how, why) instead of simply repeating the same yes/no question.",
         "The AI should not confuse consistency with credibility.",
         "A claim can be consistent and still be unverified, vague, evasive, or fabricated.",
