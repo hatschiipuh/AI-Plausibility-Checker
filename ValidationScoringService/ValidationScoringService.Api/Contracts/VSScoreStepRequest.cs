@@ -18,23 +18,10 @@ public class VSScoreStepRequest
     [Required]
     [MaxLength(ValidationInputLimits.MaximumFollowUpQuestions)]
     public List<VSScoreStepRequestInquiry> Inquiries { get; set; } = new List<VSScoreStepRequestInquiry>();
-}
 
-public class VSScoreStepRequestInquiry
-{
-    [Required]
-    [StringLength(ValidationInputLimits.MaximumInquiryCharacters)]
-    public string Inquiry { get; set; } = string.Empty;
+    public List<VSExtractedClaim> NewClaims { get; set; } = [];
 
-    [Required]
-    [StringLength(ValidationInputLimits.MaximumUserAnswerCharacters)]
-    public string UserAnswer { get; set; } = string.Empty;
-}
+    public List<VSClaimCandidates> Candidates { get; set; } = [];
 
-public class VSScoreStepResponse
-{
-    public double Score { get; set; }
-    public string AiExplanation { get; set; } = string.Empty;
-    public bool IsFinal { get; set; }
-    public string? NextInquiry { get; set; }
+    public List<VSSourceAnswer> SourceAnswers { get; set; } = [];
 }

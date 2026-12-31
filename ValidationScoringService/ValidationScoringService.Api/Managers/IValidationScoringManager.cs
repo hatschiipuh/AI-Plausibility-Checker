@@ -7,4 +7,5 @@ namespace ValidationScoringService.Api.Managers;
 public interface IValidationScoringManager
 {
     Task<VSScoreStepResponse> ScoreStepAsync(VSScoreStepRequest request, CancellationToken cancellationToken);
+    Task<VSExtractClaimsResponse> ExtractClaimsAsync(VSExtractClaimsRequest request, CancellationToken cancellationToken);
 }

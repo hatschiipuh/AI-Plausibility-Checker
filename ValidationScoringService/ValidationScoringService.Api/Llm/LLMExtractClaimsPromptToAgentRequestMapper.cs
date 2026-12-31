@@ -1,0 +1,27 @@
+using System.Text.Json;
+
+public static class LLMExtractClaimsPromptToAgentRequestMapper
+{
+    public static PerplexityAgentRequest Map(string model, LLMExtractClaimsPrompt prompt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        ArgumentNullException.ThrowIfNull(prompt);
+
+        return new PerplexityAgentRequest
+        {
+            Model = model,
+            Instructions = LLMExtractClaimsPerplexitySonarPrompt.SYSTEMTASK,
+            Stream = false,
+            ResponseFormat = PerplexityResponseFormatFactory.CreateClaimExtractionResult(),
+            Input =
+            [
+                new PerplexityAgentInput
+                {
+                    Type = "message",
+                    Role = "user",
+                    Content = JsonSerializer.Serialize(prompt)
+                }
+            ]
+        };
+    }
+}

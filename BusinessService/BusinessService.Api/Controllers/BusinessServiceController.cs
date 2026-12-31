@@ -4,6 +4,8 @@ using BusinessService.Api.Managers;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using ClaimMemoryApiException = BusinessService.Api.Clients.ClaimMemoryService.ApiException;
+using ValidationScoringApiException = BusinessService.Api.Clients.ValidationScoringService.ApiException;
 
 namespace BusinessService.Api.Controllers;
 
@@ -82,6 +84,18 @@ public sealed class BusinessServiceController : ControllerBase
         catch (InvalidOperationException ex)
         {
             return BadRequest(ex.Message);
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        catch (ValidationScoringApiException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        catch (ClaimMemoryApiException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
 

@@ -13,11 +13,19 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
 {
     private readonly BusinessDbContext dbContext;
     private readonly IValidationScoringServiceClient validationScoringServiceClient;
+    private readonly ClaimMemoryManager claimMemoryManager;
+    private readonly UserOperationManager userOperationManager;
 
-    public BusinessServiceManager(BusinessDbContext dbContext, IValidationScoringServiceClient validationScoringServiceClient)
+    public BusinessServiceManager(
+        BusinessDbContext dbContext,
+        IValidationScoringServiceClient validationScoringServiceClient,
+        ClaimMemoryManager claimMemoryManager,
+        UserOperationManager userOperationManager)
     {
         this.dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         this.validationScoringServiceClient = validationScoringServiceClient ?? throw new ArgumentNullException(nameof(validationScoringServiceClient));
+        this.claimMemoryManager = claimMemoryManager ?? throw new ArgumentNullException(nameof(claimMemoryManager));
+        this.userOperationManager = userOperationManager ?? throw new ArgumentNullException(nameof(userOperationManager));
     }
 
     public async Task<Validation> CreateValidationAsync(Guid currentUserId, CreateValidationRequest request, CancellationToken cancellationToken)
@@ -139,6 +147,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
                 nameof(request));
         }
 
+        using var operation = await userOperationManager.AcquireAsync(currentUserId, cancellationToken).ConfigureAwait(false);
         var validation = await dbContext.Validations
             .Include(v => v.Steps)
             .FirstOrDefaultAsync(v => v.Id == validationId && v.UserId == currentUserId, cancellationToken);
@@ -205,12 +214,17 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
                 nameof(request));
         }
 
+        var claimMemory = await claimMemoryManager.PrepareAsync(
+            currentUserId, validation.Question, validation.InitialAnswer, inquiries, cancellationToken).ConfigureAwait(false);
         var aiRequest = new VSScoreStepRequest
         {
             ValidationId = validation.Id,
             Question = validation.Question,
             InitialAnswer = validation.InitialAnswer,
-            Inquiries = inquiries
+            Inquiries = inquiries,
+            NewClaims = claimMemory.Claims,
+            Candidates = claimMemory.ScoringCandidates,
+            SourceAnswers = claimMemory.SourceAnswers
         };
 
         var aiResponse = await validationScoringServiceClient.ScoreStepAsync(aiRequest, cancellationToken);
@@ -226,6 +240,8 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        await claimMemoryManager.ApplyAsync(claimMemory, validation.Id, step.Id, aiResponse, cancellationToken).ConfigureAwait(false);
 
         return new ValidateStepResponse
         {

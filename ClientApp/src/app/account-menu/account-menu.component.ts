@@ -17,8 +17,8 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
       mat-icon-button
       type="button"
       [matMenuTriggerFor]="menu"
-      [matTooltip]="authService.isAuthenticated() ? 'Account verwalten' : 'Anmelden'"
-      aria-label="Account-Menü öffnen"
+      [matTooltip]="authService.isAuthenticated() ? 'Manage account' : 'Log in'"
+      aria-label="Open account menu"
     >
       <mat-icon>account_circle</mat-icon>
     </button>
@@ -35,13 +35,13 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
           <span>Logout</span>
         </button>
         <button mat-menu-item type="button" (click)="onDeleteAccount()">
-          <mat-icon color="warn">delete_forever</mat-icon>
-          <span>Account löschen</span>
+          <mat-icon class="warn-icon">delete_forever</mat-icon>
+          <span>Delete account</span>
         </button>
       } @else {
         <button mat-menu-item type="button" (click)="onOpenAuthDialog()">
           <mat-icon>login</mat-icon>
-          <span>Anmelden / Registrieren</span>
+          <span>Log in / Register</span>
         </button>
       }
     </mat-menu>
@@ -81,11 +81,11 @@ export class AccountMenuComponent {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '420px',
       data: {
-        title: 'Account löschen',
+        title: 'Delete account',
         message:
-          'Möchtest du deinen Account wirklich löschen? Alle deine Validierungen werden unwiderruflich entfernt.',
-        confirmLabel: 'Account löschen',
-        cancelLabel: 'Abbrechen'
+          'Do you really want to delete your account? All your validations will be permanently removed.',
+        confirmLabel: 'Delete account',
+        cancelLabel: 'Cancel'
       }
     });
 

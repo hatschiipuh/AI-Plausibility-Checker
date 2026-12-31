@@ -4,6 +4,9 @@ using BusinessService.Api.Contracts;
 using BusinessService.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Memory = BusinessService.Api.Clients.ClaimMemoryService;
 using User = BusinessService.Domain.User;
 using Validation = BusinessService.Domain.Validation;
 using ValidationStep = BusinessService.Domain.ValidationStep;
@@ -15,7 +18,7 @@ public sealed class BusinessServiceManagerTests
     public async Task CreateValidationAsync_CreatesValidation_ForCurrentUser()
     {
         await using var dbContext = CreateDbContext();
-        var manager = new BusinessServiceManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
+        var manager = CreateManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
         var user = new User
         {
             Id = Guid.NewGuid(),
@@ -43,7 +46,7 @@ public sealed class BusinessServiceManagerTests
     public async Task CreateValidationAsync_ThrowsArgumentException_WhenCurrentUserIdIsEmpty()
     {
         await using var dbContext = CreateDbContext();
-        var manager = new BusinessServiceManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
+        var manager = CreateManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
         var request = new CreateValidationRequest
         {
             Question = "Is the answer true?",
@@ -57,7 +60,7 @@ public sealed class BusinessServiceManagerTests
     public async Task CreateValidationAsync_RejectsQuestionLongerThanLimit()
     {
         await using var dbContext = CreateDbContext();
-        var manager = new BusinessServiceManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
+        var manager = CreateManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
         var request = new CreateValidationRequest
         {
             Question = new string('q', ValidationInputLimits.MaximumQuestionCharacters + 1),
@@ -89,7 +92,7 @@ public sealed class BusinessServiceManagerTests
             .Callback<VSScoreStepRequest, CancellationToken>((request, _) => capturedRequest = request)
             .ReturnsAsync(aiResponse);
 
-        var manager = new BusinessServiceManager(dbContext, aiClient.Object);
+        var manager = CreateManager(dbContext, aiClient.Object);
         var request = new ValidateStepRequest
         {
             Inquiry = "Provide more context",
@@ -141,7 +144,7 @@ public sealed class BusinessServiceManagerTests
         await dbContext.SaveChangesAsync();
 
         var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
-        var manager = new BusinessServiceManager(dbContext, aiClient.Object);
+        var manager = CreateManager(dbContext, aiClient.Object);
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => manager.ValidateStepAsync(
@@ -179,7 +182,7 @@ public sealed class BusinessServiceManagerTests
         await dbContext.SaveChangesAsync();
 
         var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
-        var manager = new BusinessServiceManager(dbContext, aiClient.Object);
+        var manager = CreateManager(dbContext, aiClient.Object);
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => manager.ValidateStepAsync(
@@ -193,6 +196,61 @@ public sealed class BusinessServiceManagerTests
                 CancellationToken.None));
 
         aiClient.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_SavesStepBeforeWritingClaims()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var scoring = new Mock<IValidationScoringServiceClient>();
+        scoring.Setup(client => client.ExtractClaimsAsync(It.IsAny<VSExtractClaimsRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VSExtractClaimsResponse
+            {
+                Claims =
+                [
+                    new VSExtractedClaim
+                    {
+                        Category = VSClaimCategory.Location,
+                        Subject = VSClaimSubject.Self,
+                        Text = "User lives in Berlin"
+                    }
+                ]
+            });
+        scoring.Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VSScoreStepResponse { Score = 0.8, AiExplanation = "Assessment", PairJudgments = [] });
+        var memory = new Mock<Memory.IClaimMemoryServiceClient>();
+        memory.Setup(client => client.SearchAsync(It.IsAny<Memory.SearchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Memory.SearchResponse { Results = [new Memory.SearchResultModel { Candidates = [] }] });
+        Memory.CreateRequest? created = null;
+        memory.Setup(client => client.CreateAsync(It.IsAny<Memory.CreateRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<Memory.CreateRequest, CancellationToken>((request, _) =>
+            {
+                Assert.True(dbContext.ValidationSteps.Any(step => step.UserAnswer == "Berlin"));
+                created = request;
+            })
+            .ReturnsAsync(new Memory.CreateResponse { Ids = [Guid.NewGuid()] });
+        var claimMemory = new ClaimMemoryManager(
+            dbContext, scoring.Object, memory.Object, Options.Create(new ClaimMemorySettings()),
+            NullLogger<ClaimMemoryManager>.Instance);
+        var manager = new BusinessServiceManager(dbContext, scoring.Object, claimMemory, new UserOperationManager());
+
+        await manager.ValidateStepAsync(validation.UserId, validation.Id,
+            new ValidateStepRequest { Inquiry = "Where?", UserAnswer = "Berlin" }, CancellationToken.None);
+
+        memory.Verify(client => client.CreateAsync(It.IsAny<Memory.CreateRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        var savedStep = dbContext.ValidationSteps.Single(step => step.UserAnswer == "Berlin");
+        var claim = Assert.Single(created!.Claims);
+        Assert.Equal(savedStep.Id, claim.CreatedInStepId);
+        Assert.Equal(validation.Id, claim.CreatedInValidationId);
+    }
+
+    private static BusinessServiceManager CreateManager(BusinessDbContext dbContext, IValidationScoringServiceClient scoringClient)
+    {
+        var claimMemoryManager = new ClaimMemoryManager(
+            dbContext, scoringClient, Mock.Of<Memory.IClaimMemoryServiceClient>(),
+            Options.Create(new ClaimMemorySettings()), NullLogger<ClaimMemoryManager>.Instance);
+        return new BusinessServiceManager(dbContext, scoringClient, claimMemoryManager, new UserOperationManager());
     }
 
     private static async Task<Validation> SeedValidationAsync(BusinessDbContext dbContext)

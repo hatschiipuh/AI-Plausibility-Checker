@@ -1,6 +1,6 @@
 <h2 mat-dialog-title>
   <mat-icon aria-hidden="true">waving_hand</mat-icon>
-  Willkommen
+  Welcome
 </h2>
 
 <mat-dialog-content>
@@ -11,15 +11,15 @@
           <mat-label>Email</mat-label>
           <input matInput type="email" formControlName="email" autocomplete="email" />
           @if (loginForm.controls.email.invalid && loginForm.controls.email.touched) {
-            <mat-error>Bitte eine gültige Email-Adresse eingeben.</mat-error>
+            <mat-error>Please enter a valid email address.</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="w-full">
-          <mat-label>Passwort</mat-label>
+          <mat-label>Password</mat-label>
           <input matInput type="password" formControlName="password" autocomplete="current-password" />
           @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) {
-            <mat-error>Bitte dein Passwort eingeben.</mat-error>
+            <mat-error>Please enter your password.</mat-error>
           }
         </mat-form-field>
 
@@ -28,7 +28,7 @@
         }
 
         <div class="auth-actions">
-          <button mat-stroked-button type="button" (click)="onCancel()">Abbrechen</button>
+          <button mat-stroked-button type="button" (click)="onCancel()">Cancel</button>
           <button mat-flat-button color="primary" type="submit" [disabled]="isLoading()">
             @if (isLoading()) {
               <mat-progress-spinner diameter="20" mode="indeterminate" />
@@ -40,13 +40,13 @@
       </form>
     </mat-tab>
 
-    <mat-tab label="Registrieren">
+    <mat-tab label="Register">
       <form class="auth-form" [formGroup]="registerForm" (ngSubmit)="onRegisterSubmit()">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Name</mat-label>
           <input matInput formControlName="displayName" autocomplete="name" />
           @if (registerForm.controls.displayName.invalid && registerForm.controls.displayName.touched) {
-            <mat-error>Bitte deinen Namen eingeben.</mat-error>
+            <mat-error>Please enter your name.</mat-error>
           }
         </mat-form-field>
 
@@ -54,15 +54,15 @@
           <mat-label>Email</mat-label>
           <input matInput type="email" formControlName="email" autocomplete="email" />
           @if (registerForm.controls.email.invalid && registerForm.controls.email.touched) {
-            <mat-error>Bitte eine gültige Email-Adresse eingeben.</mat-error>
+            <mat-error>Please enter a valid email address.</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="w-full">
-          <mat-label>Passwort</mat-label>
+          <mat-label>Password</mat-label>
           <input matInput type="password" formControlName="password" autocomplete="new-password" />
           @if (registerForm.controls.password.invalid && registerForm.controls.password.touched) {
-            <mat-error>Mindestens 8 Zeichen.</mat-error>
+            <mat-error>At least 8 characters.</mat-error>
           }
         </mat-form-field>
 
@@ -71,12 +71,12 @@
         }
 
         <div class="auth-actions">
-          <button mat-stroked-button type="button" (click)="onCancel()">Abbrechen</button>
+          <button mat-stroked-button type="button" (click)="onCancel()">Cancel</button>
           <button mat-flat-button color="primary" type="submit" [disabled]="isLoading()">
             @if (isLoading()) {
               <mat-progress-spinner diameter="20" mode="indeterminate" />
             } @else {
-              Registrieren
+              Register
             }
           </button>
         </div>

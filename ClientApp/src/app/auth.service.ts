@@ -1,10 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   AuthResponse,
   BusinessServiceClient,
   LoginRequest,
   RegisterRequest,
+  SwaggerException,
   User
 } from './api/business-service-client';
 
@@ -56,7 +56,7 @@ export class AuthService {
         onSuccess();
       },
       error: (error: unknown) => {
-        this.handleAuthError(error);
+        this.handleAuthError(error, 'Registration failed.');
         this.isLoadingSignal.set(false);
       }
     });
@@ -73,7 +73,7 @@ export class AuthService {
         onSuccess();
       },
       error: (error: unknown) => {
-        this.handleAuthError(error);
+        this.handleAuthError(error, 'Login failed.');
         this.isLoadingSignal.set(false);
       }
     });
@@ -97,7 +97,7 @@ export class AuthService {
         onSuccess();
       },
       error: (error: unknown) => {
-        this.handleAuthError(error);
+        this.handleAuthError(error, 'Account deletion failed.');
         this.isLoadingSignal.set(false);
       }
     });
@@ -118,13 +118,35 @@ export class AuthService {
     this.errorMessageSignal.set(undefined);
   }
 
-  private handleAuthError(error: unknown): void {
-    if (error instanceof HttpErrorResponse) {
-      this.errorMessageSignal.set(
-        typeof error.error === 'string' ? error.error : error.message
-      );
-    } else {
-      this.errorMessageSignal.set('Authentication failed.');
+  private handleAuthError(error: unknown, fallback: string): void {
+    this.errorMessageSignal.set(this.getServerMessage(error) ?? this.getFallbackMessage(error, fallback));
+  }
+
+  private getFallbackMessage(error: unknown, fallback: string): string {
+    if (error instanceof SwaggerException && error.status === 0) {
+      return 'The server could not be reached.';
+    }
+
+    if (error instanceof SwaggerException && error.status >= 400 && error.status < 500) {
+      return 'The request was rejected.';
+    }
+
+    return fallback;
+  }
+
+  // The generated client wraps every non-success response in a SwaggerException.
+  // The BusinessService returns its error message as a JSON string in the body. Other bodies,
+  // such as ASP.NET validation problem details, are not shown to the user.
+  private getServerMessage(error: unknown): string | undefined {
+    if (!(error instanceof SwaggerException) || !error.response) {
+      return undefined;
+    }
+
+    try {
+      const message: unknown = JSON.parse(error.response);
+      return typeof message === 'string' && message.trim() !== '' ? message : undefined;
+    } catch {
+      return undefined;
     }
   }
 }

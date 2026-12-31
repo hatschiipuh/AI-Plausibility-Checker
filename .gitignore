@@ -1,10 +1,11 @@
 [Bb]in/
 [Oo]bj/
 node_modules/
-BusinessService/BusinessService.Infrastructure/business.db
-BusinessService/BusinessService.Infrastructure/business.db-shm
-BusinessService/BusinessService.Infrastructure/business.db-wal
+BusinessService/BusinessService.Infrastructure/business.db*
+ClaimMemoryService/ClaimMemoryService.Api/claimmemory.db*
 .env
+[Bb]in\\*/
+[Oo]bj\\*/
 
 # Personal VS Code preferences (keep launch.json/tasks.json/extensions.json/mcp.json shared)
 **/.vscode/keybindings.json

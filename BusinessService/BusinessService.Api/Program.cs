@@ -1,5 +1,6 @@
 using System.Text;
 using BusinessService.Api.Clients.ValidationScoringService;
+using BusinessService.Api.Clients.ClaimMemoryService;
 using BusinessService.Api.Managers;
 using BusinessService.Infrastructure;
 using BusinessService.Api.Security;
@@ -70,7 +71,13 @@ builder.Services
      });
  
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<UserOperationManager>();
 builder.Services.AddScoped<IAuthManager, AuthManager>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddOptions<ClaimMemorySettings>()
+    .Bind(builder.Configuration.GetSection("ClaimMemory"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 builder.Services.AddDbContext<BusinessDbContext>(options =>
     options.UseSqlite(connectionString));
@@ -92,6 +99,25 @@ builder.Services.AddScoped<IValidationScoringServiceClient>(sp =>
     return new ValidationScoringServiceClient(
         httpClient);
 });
+
+var claimMemoryBaseUrl = builder.Configuration["ClaimMemoryService:BaseUrl"]
+    ?? throw new InvalidOperationException("Missing config: ClaimMemoryService:BaseUrl");
+builder.Services.AddHttpClient("ClaimMemoryService", client =>
+{
+    client.BaseAddress = new Uri(claimMemoryBaseUrl);
+});
+builder.Services.AddScoped<IClaimMemoryServiceClient>(sp =>
+{
+    var client = sp.GetRequiredService<IHttpClientFactory>().CreateClient("ClaimMemoryService");
+    var request = sp.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request;
+    if (request is not null && request.Headers.TryGetValue("Authorization", out var authorization))
+    {
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorization.ToArray());
+    }
+
+    return new ClaimMemoryServiceClient(client);
+});
+builder.Services.AddScoped<ClaimMemoryManager>();
 
 builder.Services.AddScoped<IBusinessServiceManager, BusinessServiceManager>();
 

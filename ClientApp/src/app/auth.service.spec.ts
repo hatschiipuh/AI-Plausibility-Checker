@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 import {
@@ -7,11 +6,16 @@ import {
   BusinessServiceClient,
   LoginRequest,
   RegisterRequest,
+  SwaggerException,
   User,
 } from './api/business-service-client';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
+  const serverError = (status: number, message?: string) =>
+    new SwaggerException('An unexpected server error occurred.', status,
+      message === undefined ? '' : JSON.stringify(message), {}, null);
+
   let service: AuthService;
   let register: Mock<BusinessServiceClient['register']>;
   let login: Mock<BusinessServiceClient['login']>;
@@ -62,7 +66,7 @@ describe('AuthService', () => {
 
   it('clears the stored access token when restoring the session fails', () => {
     localStorage.setItem(accessTokenStorageKey, 'stored-token');
-    meGET.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    meGET.mockReturnValue(throwError(() => serverError(401)));
 
     service.restoreSession();
 
@@ -84,7 +88,7 @@ describe('AuthService', () => {
 
   it('sets an error message and does not call onSuccess when login fails', () => {
     login.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 401, error: 'Invalid email or password.' })),
+      throwError(() => serverError(400, 'Invalid email or password.')),
     );
     const onSuccess = vi.fn();
 
@@ -154,7 +158,7 @@ describe('AuthService', () => {
     meGET.mockReturnValue(of(user));
     service.restoreSession();
     meDELETE.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 500, error: 'Internal server error.' })),
+      throwError(() => serverError(500, 'Internal server error.')),
     );
     const onSuccess = vi.fn();
 
@@ -165,16 +169,51 @@ describe('AuthService', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it('reports a generic error message for non-HTTP failures', () => {
+  it('reports the server message when registration fails', () => {
+    register.mockReturnValue(throwError(() => serverError(400, 'A user with this email already exists.')));
+    const onSuccess = vi.fn();
+
+    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), onSuccess);
+
+    expect(service.errorMessage()).toBe('A user with this email already exists.');
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('reports a registration failure when the server sends no message', () => {
+    register.mockReturnValue(throwError(() => serverError(500)));
+
+    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), () => {});
+
+    expect(service.errorMessage()).toBe('Registration failed.');
+  });
+
+  it('reports an unreachable server', () => {
+    register.mockReturnValue(throwError(() => serverError(0)));
+
+    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), () => {});
+
+    expect(service.errorMessage()).toBe('The server could not be reached.');
+  });
+
+  it('reports a rejected request when a client error has no plain message', () => {
+    register.mockReturnValue(throwError(() => new SwaggerException('An unexpected server error occurred.', 400,
+      JSON.stringify({ title: 'One or more validation errors occurred.', errors: {} }), {}, null)));
+
+    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), () => {});
+
+    expect(service.errorMessage()).toBe('The request was rejected.');
+  });
+
+  it('reports a login failure for non-HTTP failures', () => {
     login.mockReturnValue(throwError(() => new Error('boom')));
 
     service.login(new LoginRequest({ email: user.email, password: 'secret123' }), () => {});
 
-    expect(service.errorMessage()).toBe('Authentication failed.');
+    expect(service.errorMessage()).toBe('Login failed.');
   });
 
   it('clears a previously set error message', () => {
-    login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    login.mockReturnValue(throwError(() => serverError(401)));
     service.login(new LoginRequest({ email: user.email, password: 'wrong' }), () => {});
     expect(service.errorMessage()).toBeDefined();
 

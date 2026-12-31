@@ -26,6 +26,12 @@ public sealed class ValidationScoringController : ControllerBase
         return ExecuteAsync(() => manager.ScoreStepAsync(request, cancellationToken));
     }
 
+    [HttpPost("extract-claims")]
+    public Task<ActionResult<VSExtractClaimsResponse>> ExtractClaimsAsync([FromBody] VSExtractClaimsRequest request, CancellationToken cancellationToken)
+    {
+        return ExecuteAsync(() => manager.ExtractClaimsAsync(request, cancellationToken));
+    }
+
     private async Task<ActionResult<T>> ExecuteAsync<T>(Func<Task<T>> action)
     {
         try

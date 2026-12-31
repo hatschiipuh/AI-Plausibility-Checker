@@ -8,6 +8,10 @@ public class LLMValidationPromptBuilder
 
         var prompt = new LLMValidationPrompt()
         {
+            OutputDefinition = new LLMValidationOutputDefinition
+            {
+                PairJudgments = request.NewClaims.Count == 0 ? null : []
+            },
             Input = new LLMValidationPromptInput()
             {
                 Question = request.Question,
@@ -20,7 +24,38 @@ public class LLMValidationPromptBuilder
                 {
                     Inquiry = i.Inquiry,
                     UserAnswer = i.UserAnswer
-                }).ToList()
+                }).ToList(),
+                ClaimContexts = request.NewClaims.Count == 0 ? null : request.NewClaims.Select((claim, index) =>
+                    new LLMClaimContextPrompt
+                    {
+                        NewClaimIndex = index,
+                        NewClaim = new LLMClaimPrompt
+                        {
+                            Category = claim.Category.ToString(),
+                            Subject = claim.Subject.ToString(),
+                            Text = claim.Text,
+                            ValidFrom = claim.ValidFrom,
+                            ValidTo = claim.ValidTo
+                        },
+                        Candidates = request.Candidates[index].Candidates.Select(candidate => new LLMCandidatePrompt
+                        {
+                            Id = candidate.Id,
+                            Category = candidate.Category.ToString(),
+                            Subject = candidate.Subject.ToString(),
+                            Text = candidate.Text,
+                            SourceAnswerId = candidate.SourceAnswerId,
+                            ValidFrom = candidate.ValidFrom,
+                            ValidTo = candidate.ValidTo,
+                            LastConfirmedAt = candidate.LastConfirmedAt
+                        }).ToList()
+                    }).ToList(),
+                SourceAnswers = request.NewClaims.Count == 0 ? null : request.SourceAnswers.Select(sourceAnswer =>
+                    new LLMSourceAnswerPrompt
+                    {
+                        Id = sourceAnswer.Id,
+                        Inquiry = sourceAnswer.Inquiry,
+                        Answer = sourceAnswer.Answer
+                    }).ToList()
             }
 
         };

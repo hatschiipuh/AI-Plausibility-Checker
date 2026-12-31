@@ -1,24 +1,24 @@
-<h2 mat-dialog-title>Weitere Nachfrage</h2>
+<h2 mat-dialog-title>Follow-up question</h2>
 
 <mat-dialog-content>
-  <p><strong>KI‑Frage:</strong></p>
+  <p><strong>AI question:</strong></p>
   <p>{{ data.inquiry }}</p>
 
   <mat-form-field appearance="outline" class="w-full">
-    <mat-label>Antwort des Users</mat-label>
+    <mat-label>User answer</mat-label>
     <textarea
       matInput
       rows="5"
       [maxlength]="inputLimits.maximumUserAnswerCharacters"
       [(ngModel)]="userAnswer"
-      placeholder="Antwort eingeben"
+      placeholder="Enter your answer"
     ></textarea>
     <mat-hint align="end">{{ userAnswer.length }}/{{ inputLimits.maximumUserAnswerCharacters }}</mat-hint>
   </mat-form-field>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-stroked-button type="button" (click)="onCancel()">Abbrechen</button>
+  <button mat-stroked-button type="button" (click)="onCancel()">Cancel</button>
   <button
     mat-flat-button
     color="primary"
@@ -26,6 +26,6 @@
     (click)="onSubmit()"
     [disabled]="!userAnswer.trim()"
   >
-    Absenden
+    Submit
   </button>
 </mat-dialog-actions>

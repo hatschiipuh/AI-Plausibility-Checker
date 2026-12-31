@@ -4,6 +4,7 @@ using BusinessService.Api.Contracts;
 using BusinessService.Api.Managers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ClaimMemoryApiException = BusinessService.Api.Clients.ClaimMemoryService.ApiException;
 
 namespace BusinessService.Api.Controllers;
 
@@ -70,6 +71,14 @@ public sealed class AuthController : ControllerBase
         catch (KeyNotFoundException)
         {
             return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        catch (ClaimMemoryApiException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
 

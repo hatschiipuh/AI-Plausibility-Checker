@@ -7,6 +7,26 @@ on:
     branches: [main]
 
 jobs:
+  claim-memory-service:
+    name: ClaimMemoryService (build & test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore ClaimMemoryService/ClaimMemoryService.sln
+
+      - name: Build
+        run: dotnet build ClaimMemoryService/ClaimMemoryService.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test ClaimMemoryService/ClaimMemoryService.sln --no-build --configuration Release
+
   business-service:
     name: BusinessService (build & test)
     runs-on: ubuntu-latest

@@ -3,6 +3,8 @@ using BusinessService.Api.Security;
 using BusinessService.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using BusinessService.Api.Clients.ClaimMemoryService;
+using Moq;
 using User = BusinessService.Domain.User;
 
 namespace BusinessService.Api.Managers.Tests;
@@ -238,7 +240,41 @@ public sealed class AuthManagerTests
             () => authManager.DeleteCurrentUserAsync(Guid.Empty, CancellationToken.None));
     }
 
-    private static AuthManager CreateAuthManager(BusinessDbContext dbContext)
+    [Fact]
+    public async Task DeleteCurrentUserAsync_LeavesUserWhenClaimMemoryFails()
+    {
+        await using var dbContext = CreateDbContext();
+        var memory = new Mock<IClaimMemoryServiceClient>();
+        memory.Setup(client => client.DeleteAllForUserAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("unavailable"));
+        var authManager = CreateAuthManager(dbContext, memory.Object);
+        var registered = await authManager.RegisterAsync(
+            new RegisterRequest { Email = "jane@example.com", DisplayName = "Jane Doe", Password = "supersecret123" },
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            authManager.DeleteCurrentUserAsync(registered.User.Id, CancellationToken.None));
+        Assert.True(await dbContext.Users.AnyAsync(user => user.Id == registered.User.Id));
+    }
+
+    [Fact]
+    public async Task DeleteCurrentUserAsync_LeavesUserWhenClaimMemoryReturnsHttpError()
+    {
+        await using var dbContext = CreateDbContext();
+        var memory = new Mock<IClaimMemoryServiceClient>();
+        memory.Setup(client => client.DeleteAllForUserAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ApiException("failed", 502, "", new Dictionary<string, IEnumerable<string>>(), null!));
+        var authManager = CreateAuthManager(dbContext, memory.Object);
+        var registered = await authManager.RegisterAsync(
+            new RegisterRequest { Email = "jane@example.com", DisplayName = "Jane Doe", Password = "supersecret123" },
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<ApiException>(() =>
+            authManager.DeleteCurrentUserAsync(registered.User.Id, CancellationToken.None));
+        Assert.True(await dbContext.Users.AnyAsync(user => user.Id == registered.User.Id));
+    }
+
+    private static AuthManager CreateAuthManager(BusinessDbContext dbContext, IClaimMemoryServiceClient? memoryClient = null)
     {
         var jwtSettings = new JwtSettings
         {
@@ -248,7 +284,8 @@ public sealed class AuthManagerTests
             ExpirationMinutes = 120
         };
 
-        return new AuthManager(dbContext, Options.Create(jwtSettings));
+        return new AuthManager(dbContext, Options.Create(jwtSettings),
+            memoryClient ?? Mock.Of<IClaimMemoryServiceClient>(), new UserOperationManager());
     }
 
     private static BusinessDbContext CreateDbContext()

@@ -13,6 +13,17 @@ body {
 	height: 100%;
 }
 
+.warn-button {
+	@include mat.button-overrides((
+		filled-container-color: var(--mat-sys-error),
+		filled-label-text-color: var(--mat-sys-on-error),
+	));
+}
+
+.warn-icon {
+	color: var(--mat-sys-error);
+}
+
 body {
 	margin: 0;
 	font-family: Roboto, 'Helvetica Neue', sans-serif;

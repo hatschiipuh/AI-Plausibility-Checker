@@ -36,6 +36,15 @@ namespace BusinessService.Api.Clients.ValidationScoringService
         /// <exception cref="ApiException">A server side error occurred.</exception>
         System.Threading.Tasks.Task<VSScoreStepResponse> ScoreStepAsync(VSScoreStepRequest body, System.Threading.CancellationToken cancellationToken);
 
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<VSExtractClaimsResponse> ExtractClaimsAsync(VSExtractClaimsRequest body);
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<VSExtractClaimsResponse> ExtractClaimsAsync(VSExtractClaimsRequest body, System.Threading.CancellationToken cancellationToken);
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -126,6 +135,88 @@ namespace BusinessService.Api.Clients.ValidationScoringService
                         if (status_ == 200)
                         {
                             var objectResponse_ = await ReadObjectResponseAsync<VSScoreStepResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual System.Threading.Tasks.Task<VSExtractClaimsResponse> ExtractClaimsAsync(VSExtractClaimsRequest body)
+        {
+            return ExtractClaimsAsync(body, System.Threading.CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<VSExtractClaimsResponse> ExtractClaimsAsync(VSExtractClaimsRequest body, System.Threading.CancellationToken cancellationToken)
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/ValidationScoring/extract-claims"
+                    urlBuilder_.Append("api/ValidationScoring/extract-claims");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<VSExtractClaimsResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
                             if (objectResponse_.Object == null)
                             {
                                 throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
@@ -282,6 +373,189 @@ namespace BusinessService.Api.Clients.ValidationScoringService
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSClaimCandidate
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public System.Guid Id { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("text")]
+        public string Text { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("sourceAnswerId")]
+        public System.Guid SourceAnswerId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("category")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<VSClaimCategory>))]
+        public VSClaimCategory Category { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("subject")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<VSClaimSubject>))]
+        public VSClaimSubject Subject { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("validFrom")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset? ValidFrom { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("validTo")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset? ValidTo { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastConfirmedAt")]
+        public System.DateTimeOffset LastConfirmedAt { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("similarity")]
+        public double Similarity { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSClaimCandidates
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("candidates")]
+        public System.Collections.Generic.ICollection<VSClaimCandidate> Candidates { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum VSClaimCategory
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Identity")]
+        Identity = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Location")]
+        Location = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Occupation")]
+        Occupation = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Education")]
+        Education = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Relationship")]
+        Relationship = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Possession")]
+        Possession = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Health")]
+        Health = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Habit")]
+        Habit = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Event")]
+        Event = 8,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSClaimJudgment
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("newClaimIndex")]
+        public int NewClaimIndex { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("candidateId")]
+        public System.Guid CandidateId { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("verdict")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<VSClaimVerdict>))]
+        public VSClaimVerdict Verdict { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum VSClaimSubject
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Self")]
+        Self = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Other")]
+        Other = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum VSClaimVerdict
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Same")]
+        Same = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Consistent")]
+        Consistent = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Contradicts")]
+        Contradicts = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Updated")]
+        Updated = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Unrelated")]
+        Unrelated = 4,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSExtractClaimsRequest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("question")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.ComponentModel.DataAnnotations.StringLength(2000)]
+        public string Question { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("initialAnswer")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.ComponentModel.DataAnnotations.StringLength(8000)]
+        public string InitialAnswer { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("inquiries")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.MaxLength(10)]
+        public System.Collections.Generic.ICollection<VSScoreStepRequestInquiry> Inquiries { get; set; } = new System.Collections.ObjectModel.Collection<VSScoreStepRequestInquiry>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSExtractClaimsResponse
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("claims")]
+        public System.Collections.Generic.ICollection<VSExtractedClaim> Claims { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSExtractedClaim
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("category")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<VSClaimCategory>))]
+        public VSClaimCategory Category { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("subject")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<VSClaimSubject>))]
+        public VSClaimSubject Subject { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("text")]
+        public string Text { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("validFrom")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset? ValidFrom { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("validTo")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTimeOffset? ValidTo { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class VSScoreStepRequest
     {
 
@@ -302,6 +576,15 @@ namespace BusinessService.Api.Clients.ValidationScoringService
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.MaxLength(10)]
         public System.Collections.Generic.ICollection<VSScoreStepRequestInquiry> Inquiries { get; set; } = new System.Collections.ObjectModel.Collection<VSScoreStepRequestInquiry>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("newClaims")]
+        public System.Collections.Generic.ICollection<VSExtractedClaim> NewClaims { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("candidates")]
+        public System.Collections.Generic.ICollection<VSClaimCandidates> Candidates { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("sourceAnswers")]
+        public System.Collections.Generic.ICollection<VSSourceAnswer> SourceAnswers { get; set; }
 
     }
 
@@ -337,6 +620,44 @@ namespace BusinessService.Api.Clients.ValidationScoringService
         [System.Text.Json.Serialization.JsonPropertyName("nextInquiry")]
         public string NextInquiry { get; set; }
 
+        [System.Text.Json.Serialization.JsonPropertyName("pairJudgments")]
+        public System.Collections.Generic.ICollection<VSClaimJudgment> PairJudgments { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSSourceAnswer
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public System.Guid Id { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("inquiry")]
+        public string Inquiry { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("answer")]
+        public string Answer { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    internal class DateFormatConverter : System.Text.Json.Serialization.JsonConverter<System.DateTimeOffset>
+    {
+        public override System.DateTimeOffset Read(ref System.Text.Json.Utf8JsonReader reader, System.Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+        {
+            var dateTime = reader.GetString();
+            if (dateTime == null)
+            {
+                throw new System.Text.Json.JsonException("Unexpected JsonTokenType.Null");
+            }
+
+            return System.DateTimeOffset.Parse(dateTime);
+        }
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, System.DateTimeOffset value, System.Text.Json.JsonSerializerOptions options)
+        {
+            writer.WriteStringValue(value.ToString("yyyy-MM-dd"));
+        }
     }
 
 

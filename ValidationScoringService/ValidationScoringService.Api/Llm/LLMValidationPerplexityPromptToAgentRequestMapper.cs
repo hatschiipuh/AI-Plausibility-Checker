@@ -10,17 +10,29 @@ public static class LLMValidationPerplexityPromptToAgentRequestMapper
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
         ArgumentNullException.ThrowIfNull(prompt);
 
-        var instructions = string.Join(
-            Environment.NewLine + Environment.NewLine,
-            new[] { LLMValidationPerplexitySonarPrompt.SYSTEMTASK }
-                .Concat(LLMValidationPerplexitySonarPrompt.HINTS));
+        var hasClaims = prompt.ValidationPrompt.Input.ClaimContexts is { Count: > 0 };
+        var sections = new List<string>
+        {
+            LLMValidationPerplexitySonarPrompt.SYSTEMTASK,
+            LLMValidationPerplexitySonarPrompt.OUTPUTRULES,
+            hasClaims
+                ? LLMValidationPerplexitySonarPrompt.OUTPUTSHAPEWITHPAIRJUDGMENTS
+                : LLMValidationPerplexitySonarPrompt.OUTPUTSHAPE
+        };
+        if (hasClaims)
+        {
+            sections.Add(LLMValidationPerplexitySonarPrompt.PAIRJUDGMENTRULES);
+        }
+
+        sections.AddRange(LLMValidationPerplexitySonarPrompt.HINTS);
+        var instructions = string.Join(Environment.NewLine + Environment.NewLine, sections);
 
         return new PerplexityAgentRequest
         {
             Model = model,
             Instructions = instructions,
             Stream = false,
-            ResponseFormat = PerplexityResponseFormatFactory.CreateValidationResult(),
+            ResponseFormat = PerplexityResponseFormatFactory.CreateValidationResult(hasClaims),
             Input =
             [
                 new PerplexityAgentInput
