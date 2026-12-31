@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Llm;
@@ -15,7 +17,7 @@ public sealed class ValidationScoringManagerTests
     [Fact]
     public async Task ScoreStepAsync_WithNullRequest_ThrowsArgumentNullException()
     {
-        var manager = new ValidationScoringManager(Mock.Of<ILLMClient>());
+        var manager = new ValidationScoringManager(Mock.Of<ILLMClient>(), NullLogger<ValidationScoringManager>.Instance);
 
         await Assert.ThrowsAsync<ArgumentNullException>(() => manager.ScoreStepAsync(null!, CancellationToken.None));
     }
@@ -68,7 +70,7 @@ public sealed class ValidationScoringManagerTests
     public async Task ScoreStepAsync_WithInvalidRequest_ThrowsArgumentException(Action<VSScoreStepRequest> mutate, string expectedFragment)
     {
         var llmClientMock = new Mock<ILLMClient>(MockBehavior.Strict);
-        var manager = new ValidationScoringManager(llmClientMock.Object);
+        var manager = new ValidationScoringManager(llmClientMock.Object, NullLogger<ValidationScoringManager>.Instance);
         var request = AiScoreStepRequestBuilder.CreateValidRequest();
         mutate(request);
 
@@ -96,7 +98,7 @@ public sealed class ValidationScoringManagerTests
             .Setup(client => client.EvaluateStepAsync(request, cts.Token))
             .ReturnsAsync(modelResult);
 
-        var manager = new ValidationScoringManager(llmClientMock.Object);
+        var manager = new ValidationScoringManager(llmClientMock.Object, NullLogger<ValidationScoringManager>.Instance);
 
         var response = await manager.ScoreStepAsync(request, cts.Token);
 
@@ -132,7 +134,7 @@ public sealed class ValidationScoringManagerTests
                 NextInquiry = "This must not be returned."
             });
 
-        var manager = new ValidationScoringManager(llmClientMock.Object);
+        var manager = new ValidationScoringManager(llmClientMock.Object, NullLogger<ValidationScoringManager>.Instance);
 
         var response = await manager.ScoreStepAsync(request, CancellationToken.None);
 
@@ -156,7 +158,7 @@ public sealed class ValidationScoringManagerTests
         ];
 
         var llmClientMock = new Mock<ILLMClient>(MockBehavior.Strict);
-        var manager = new ValidationScoringManager(llmClientMock.Object);
+        var manager = new ValidationScoringManager(llmClientMock.Object, NullLogger<ValidationScoringManager>.Instance);
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => manager.ScoreStepAsync(request, CancellationToken.None));

@@ -1,0 +1,48 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+
+namespace ClaimMemoryService.Api.Clients;
+
+public sealed class EmbeddingPerplexityClient(
+    HttpClient httpClient,
+    IOptions<EmbeddingSettings> embeddingSettings) : IEmbeddingClient
+{
+    public async Task<IReadOnlyList<float[]>> EmbedAsync(
+        IReadOnlyList<string> texts,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        if (texts.Count == 0)
+        {
+            return [];
+        }
+
+        var settings = embeddingSettings.Value;
+        var request = new PerplexityEmbeddingRequest
+        {
+            Model = settings.Model,
+            Input = texts,
+            InputType = settings.InputType
+        };
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                "v1/embeddings", request, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            var result = await response.Content.ReadFromJsonAsync<PerplexityEmbeddingResponse>(
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return PerplexityEmbeddingMapper.Map(
+                result, settings.Model, settings.Dimensions[settings.Model], texts.Count);
+        }
+        catch (JsonException exception)
+        {
+            throw new HttpRequestException("The embeddings response is invalid.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HttpRequestException("The embeddings request timed out.", exception);
+        }
+    }
+}

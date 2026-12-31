@@ -29,4 +29,18 @@ public sealed class LLMValidationPerplexityPromptToAgentRequestMapperTests
             "ValidationResult",
             request.ResponseFormat.JsonSchema.SchemaIdentifier);
     }
+
+    [Fact]
+    public void Map_WithoutClaims_UsesShapeWithoutPairJudgments()
+    {
+        var prompt = LLMValidationPerplexitySonarPromptBuilder.Build(AiScoreStepRequestBuilder.CreateValidRequest());
+
+        var request = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", prompt);
+
+        Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTRULES, request.Instructions);
+        Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTSHAPE, request.Instructions);
+        Assert.DoesNotContain("pairJudgments", request.Instructions);
+        Assert.DoesNotContain("pairJudgments", request.ResponseFormat!.JsonSchema!.Schema.GetRawText());
+        Assert.All(LLMValidationPerplexitySonarPrompt.HINTS, hint => Assert.Contains(hint, request.Instructions));
+    }
 }

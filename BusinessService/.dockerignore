@@ -1,6 +1,9 @@
 BusinessService.Infrastructure/*.db*
 **/bin/
 **/obj/
+**/node_modules/
 **/.vscode/
 .git/
 .gitignore
+**/bin\\*
+**/obj\\*

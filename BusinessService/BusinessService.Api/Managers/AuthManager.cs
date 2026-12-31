@@ -8,6 +8,7 @@
  using Microsoft.EntityFrameworkCore;
  using Microsoft.Extensions.Options;
  using Microsoft.IdentityModel.Tokens;
+ using Memory = BusinessService.Api.Clients.ClaimMemoryService;
  using DomainUser = BusinessService.Domain.User;
  
  namespace BusinessService.Api.Managers;
@@ -16,12 +17,20 @@
  {
      private readonly BusinessDbContext dbContext;
      private readonly JwtSettings jwtSettings;
+     private readonly Memory.IClaimMemoryServiceClient claimMemoryClient;
+     private readonly UserOperationManager userOperationManager;
      private readonly PasswordHasher<DomainUser> passwordHasher = new();
  
-     public AuthManager(BusinessDbContext dbContext, IOptions<JwtSettings> jwtOptions)
+     public AuthManager(
+         BusinessDbContext dbContext,
+         IOptions<JwtSettings> jwtOptions,
+         Memory.IClaimMemoryServiceClient claimMemoryClient,
+         UserOperationManager userOperationManager)
      {
          this.dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
          this.jwtSettings = jwtOptions?.Value ?? throw new ArgumentNullException(nameof(jwtOptions));
+         this.claimMemoryClient = claimMemoryClient ?? throw new ArgumentNullException(nameof(claimMemoryClient));
+         this.userOperationManager = userOperationManager ?? throw new ArgumentNullException(nameof(userOperationManager));
      }
  
      public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
@@ -125,6 +134,7 @@
              throw new ArgumentException("A valid currentUserId is required.", nameof(currentUserId));
          }
 
+         using var operation = await userOperationManager.AcquireAsync(currentUserId, cancellationToken).ConfigureAwait(false);
          var user = await dbContext.Users.FirstOrDefaultAsync(
              existingUser => existingUser.Id == currentUserId,
              cancellationToken);
@@ -134,6 +144,7 @@
              throw new KeyNotFoundException("User not found.");
          }
 
+         await claimMemoryClient.DeleteAllForUserAsync(cancellationToken).ConfigureAwait(false);
          dbContext.Users.Remove(user);
          await dbContext.SaveChangesAsync(cancellationToken);
      }

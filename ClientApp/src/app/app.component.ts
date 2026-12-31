@@ -133,7 +133,7 @@ export class AppComponent {
         next: (validation) => {
           if (!validation.id) {
             this.errorMessage =
-              'Die Validation konnte nicht gestartet werden, weil die Serverantwort keine ID enthält.';
+              'The validation could not be started because the server response contains no ID.';
             this.changeDetectorRef.markForCheck();
             return;
           }
@@ -151,7 +151,7 @@ export class AppComponent {
         error: (error: unknown) => {
           this.errorMessage = this.getRequestErrorMessage(
             error,
-            'Die Validation konnte nicht angelegt werden. Bitte prüfe deine Verbindung und versuche es erneut.',
+            'The validation could not be created. Please check your connection and try again.',
           );
           this.changeDetectorRef.markForCheck();
         },
@@ -188,7 +188,7 @@ export class AppComponent {
         error: (error: unknown) => {
           this.errorMessage = this.getRequestErrorMessage(
             error,
-            'Die Antwort konnte nicht bewertet werden. Deine Eingabe bleibt erhalten; du kannst es erneut versuchen.',
+            'The answer could not be scored. Your input is kept, so you can try again.',
           );
           this.retryAction = retryAction;
           this.changeDetectorRef.markForCheck();
@@ -259,7 +259,7 @@ export class AppComponent {
         error: (error: unknown) => {
           this.errorMessage = this.getRequestErrorMessage(
             error,
-            'Der Verlauf konnte nicht geladen werden. Bitte versuche es erneut.',
+            'The history could not be loaded. Please try again.',
           );
           this.retryAction = retryAction;
           this.changeDetectorRef.markForCheck();
@@ -277,15 +277,15 @@ export class AppComponent {
   private getRequestErrorMessage(error: unknown, fallback: string): string {
     if (error instanceof SwaggerException) {
       if (error.status === 400) {
-        return 'Der Server hat die Anfrage abgelehnt. Bitte prüfe deine Eingaben.';
+        return 'The server rejected the request. Please check your input.';
       }
 
       if (error.status === 401) {
-        return 'Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.';
+        return 'Your session has expired. Please log in again.';
       }
 
       if (error.status === 502) {
-        return 'Der Scoring-Dienst ist derzeit nicht erreichbar. Deine Eingabe bleibt erhalten; du kannst es erneut versuchen.';
+        return 'The scoring service is currently unavailable. Your input is kept, so you can try again.';
       }
     }
 

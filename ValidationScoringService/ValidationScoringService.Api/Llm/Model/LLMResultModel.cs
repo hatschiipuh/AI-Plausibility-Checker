@@ -4,4 +4,5 @@ public sealed class LLMResultModel
     public string Explanation { get; set; } = string.Empty;
     public bool IsFinal { get; set; }
     public string? NextInquiry { get; set; }
+    public List<LLMClaimJudgment>? PairJudgments { get; set; }
 }

@@ -1,0 +1,11 @@
+{
+  "name": "claimmemoryservice-client-generator",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "generate-claimMemoryService": "nswag run ClaimMemoryService.json"
+  },
+  "devDependencies": {
+    "nswag": "14.7.1"
+  }
+}

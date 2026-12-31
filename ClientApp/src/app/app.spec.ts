@@ -92,7 +92,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'Validation konnte nicht angelegt werden',
+      'The validation could not be created',
     );
     expect(submitButton.disabled).toBe(false);
   });
@@ -130,12 +130,12 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'Deine Eingabe bleibt erhalten',
+      'Your input is kept',
     );
     const retryButton = fixture.nativeElement.querySelector(
       '.request-error button',
     ) as HTMLButtonElement;
-    expect(retryButton.textContent).toContain('Bewertung erneut versuchen');
+    expect(retryButton.textContent).toContain('Retry scoring');
 
     retryButton.click();
     fixture.detectChanges();
@@ -157,12 +157,12 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'Der Verlauf konnte nicht geladen werden',
+      'The history could not be loaded',
     );
     const retryButton = fixture.nativeElement.querySelector(
       '.request-error button',
     ) as HTMLButtonElement;
-    expect(retryButton.textContent).toContain('Verlauf erneut laden');
+    expect(retryButton.textContent).toContain('Reload history');
 
     retryButton.click();
     fixture.detectChanges();

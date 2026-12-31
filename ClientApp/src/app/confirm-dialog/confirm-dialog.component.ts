@@ -15,7 +15,7 @@ export interface ConfirmDialogData {
   imports: [MatDialogModule, MatButtonModule, MatIconModule],
   template: `
     <h2 mat-dialog-title>
-      <mat-icon aria-hidden="true" color="warn">warning</mat-icon>
+      <mat-icon aria-hidden="true" class="warn-icon">warning</mat-icon>
       {{ data.title }}
     </h2>
     <mat-dialog-content>
@@ -25,7 +25,7 @@ export interface ConfirmDialogData {
       <button mat-stroked-button type="button" (click)="dialogRef.close(false)">
         {{ data.cancelLabel }}
       </button>
-      <button mat-flat-button color="warn" type="button" (click)="dialogRef.close(true)">
+      <button mat-flat-button class="warn-button" type="button" (click)="dialogRef.close(true)">
         {{ data.confirmLabel }}
       </button>
     </mat-dialog-actions>

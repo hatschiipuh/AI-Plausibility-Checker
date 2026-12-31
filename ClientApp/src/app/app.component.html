@@ -6,20 +6,20 @@
 
 <div class="page-container">
   @if (isBusy) {
-    <mat-progress-bar mode="indeterminate" aria-label="Anfrage wird verarbeitet"></mat-progress-bar>
+    <mat-progress-bar mode="indeterminate" aria-label="Processing request"></mat-progress-bar>
   }
 
   @if (errorMessage) {
-    <section class="request-error" aria-label="Fehler bei der Anfrage">
+    <section class="request-error" aria-label="Request error">
       <p role="alert">{{ errorMessage }}</p>
       @if (canRetryStep) {
         <button mat-stroked-button type="button" (click)="retryPendingStep()">
-          Bewertung erneut versuchen
+          Retry scoring
         </button>
       }
       @if (canRetryDetails) {
         <button mat-stroked-button type="button" (click)="retryLoadValidationDetails()">
-          Verlauf erneut laden
+          Reload history
         </button>
       }
     </section>
@@ -28,12 +28,12 @@
   @if (authService.currentUser(); as currentUser) {
     <mat-card>
       <mat-card-header>
-        <mat-card-title>Ausgangsfrage</mat-card-title>
+        <mat-card-title>Initial question</mat-card-title>
       </mat-card-header>
       <mat-card-content>
         <div class="form-grid">
           <mat-form-field appearance="outline" class="col-span-2">
-            <mat-label>Originale Frage</mat-label>
+            <mat-label>Original question</mat-label>
             <textarea
               matInput
               rows="4"
@@ -47,7 +47,7 @@
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="col-span-2">
-            <mat-label>Antwort des Users</mat-label>
+            <mat-label>User answer</mat-label>
             <textarea
               matInput
               rows="4"
@@ -70,13 +70,13 @@
           [disabled]="isBusy || !question.trim() || !initialAnswer.trim()"
         >
           @if (isCreatingValidation) {
-            Validation wird erstellt …
+            Creating validation …
           } @else if (isValidating) {
-            Antwort wird bewertet …
+            Scoring answer …
           } @else if (isLoadingDetails) {
-            Verlauf wird geladen …
+            Loading history …
           } @else {
-            Validation starten
+            Start validation
           }
         </button>
       </mat-card-actions>
@@ -86,7 +86,7 @@
       <mat-card-content>
         <div class="empty-state">
           <mat-icon>lock_person</mat-icon>
-          <p>Bitte melde dich an, um eine Validation zu starten.</p>
+          <p>Please log in to start a validation.</p>
         </div>
       </mat-card-content>
     </mat-card>
@@ -100,7 +100,7 @@
       <mat-card-content>
         <mat-progress-bar mode="determinate" [value]="lastScore * 100"></mat-progress-bar>
         <p>Score: {{ lastScore | number: '1.2-2' }}</p>
-        <p>AI-Erklärung: {{ lastExplanation || '-' }}</p>
+        <p>AI explanation: {{ lastExplanation || '-' }}</p>
       </mat-card-content>
     </mat-card>
   }
@@ -108,20 +108,20 @@
   @if (steps.length > 0) {
     <mat-card>
       <mat-card-header>
-        <mat-card-title>Verlauf</mat-card-title>
+        <mat-card-title>History</mat-card-title>
       </mat-card-header>
       <mat-card-content>
         <mat-list>
           @for (step of steps; track step.id) {
             <mat-list-item>
               <div matListItemTitle>{{ step.inquiry }}</div>
-              <div matListItemLine>Antwort: {{ step.userAnswer }}</div>
+              <div matListItemLine>Answer: {{ step.userAnswer }}</div>
               <div matListItemLine>Score: {{ step.score ?? '-' }}</div>
               @if (step.isFinal) {
-                <div matListItemLine>Finaler Schritt</div>
+                <div matListItemLine>Final step</div>
               }
               @if (step.aiExplanation) {
-                <div matListItemLine>AI-Erklärung: {{ step.aiExplanation }}</div>
+                <div matListItemLine>AI explanation: {{ step.aiExplanation }}</div>
               }
             </mat-list-item>
           }

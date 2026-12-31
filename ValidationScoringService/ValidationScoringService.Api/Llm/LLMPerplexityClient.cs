@@ -8,11 +8,13 @@ public sealed class LLMPerplexityClient : ILLMClient
 { 
     private readonly HttpClient httpClient;
     private readonly PerplexitySettings settings;
+    private readonly ILogger<LLMPerplexityClient>? logger;
 
-    public LLMPerplexityClient(HttpClient httpClient, IOptions<PerplexitySettings> options)
+    public LLMPerplexityClient(HttpClient httpClient, IOptions<PerplexitySettings> options, ILogger<LLMPerplexityClient>? logger = null)
     {
         this.httpClient = httpClient;
         this.settings   = options.Value;
+        this.logger = logger;
 
         httpClient.BaseAddress ??= new Uri(this.settings.BaseUrl);
         httpClient.DefaultRequestHeaders.Authorization =
@@ -29,18 +31,7 @@ public sealed class LLMPerplexityClient : ILLMClient
             this.settings.Model,
             prompt);
 
-        using var response = await this.httpClient.PostAsJsonAsync(
-            "v1/agent",
-            clientRequest,
-            cancellationToken);
-
-        response.EnsureSuccessStatusCode();
-
-        var payload = await response.Content.ReadFromJsonAsync<PerplexityAgentResponse>(
-            cancellationToken: cancellationToken);
-
-        if (payload is null)
-            throw new InvalidOperationException("Perplexity Agent API returned an empty response.");
+        var payload = await SendAsync(clientRequest, cancellationToken).ConfigureAwait(false);
 
         var followUpQuestionAllowed =
             request.Inquiries.Count < ValidationInputLimits.MaximumFollowUpQuestions;
@@ -48,9 +39,58 @@ public sealed class LLMPerplexityClient : ILLMClient
         return ParseResultModel(payload, followUpQuestionAllowed);
     }
 
+    public async Task<VSExtractClaimsResponse> ExtractClaimsAsync(
+        VSExtractClaimsRequest request, CancellationToken cancellationToken)
+    {
+        var prompt = LLMExtractClaimsPromptBuilder.Build(request);
+        var clientRequest = LLMExtractClaimsPromptToAgentRequestMapper.Map(settings.Model, prompt);
+        var payload = await SendAsync(clientRequest, cancellationToken).ConfigureAwait(false);
+        var result = JsonSerializer.Deserialize<LLMExtractClaimsResult>(
+            GetResponseContent(payload), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var validatedResult = LLMExtractClaimsResultValidator.Validate(result);
+        if (result!.Claims!.Count > validatedResult.Claims!.Count)
+        {
+            logger?.LogWarning(
+                "Discarded {DiscardedCount} extracted claims that were invalid or exceeded the claim limit.",
+                result.Claims.Count - validatedResult.Claims.Count);
+        }
+
+        return LLMExtractClaimsResponseMapper.Map(validatedResult);
+    }
+
+    private async Task<PerplexityAgentResponse> SendAsync(
+        PerplexityAgentRequest request, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync(
+            "v1/agent", request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<PerplexityAgentResponse>(
+            cancellationToken: cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Perplexity Agent API returned an empty response.");
+    }
+
     private static LLMResultModel ParseResultModel(
         PerplexityAgentResponse response,
         bool followUpQuestionAllowed)
+    {
+        var normalizedContent = GetResponseContent(response);
+        var result = JsonSerializer.Deserialize<LLMResultModel>(
+            normalizedContent,
+            new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+
+        if (result is null)
+        {
+            throw new InvalidOperationException(
+                "Perplexity Agent API response could not be parsed into LLMResultModel.");
+        }
+
+        return LLMResultModelValidator.Validate(result, followUpQuestionAllowed);
+    }
+
+    private static string GetResponseContent(PerplexityAgentResponse response)
     {
         var responseText = string.Join(
         Environment.NewLine,
@@ -76,20 +116,7 @@ public sealed class LLMPerplexityClient : ILLMClient
                 ?? throw new InvalidOperationException("Content is an invalid JSON string.");
         }
         
-        var result = JsonSerializer.Deserialize<LLMResultModel>(
-            normalizedContent,
-            new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
-            
-        if (result is null)
-        {
-            throw new InvalidOperationException(
-                "Perplexity Agent API response could not be parsed into LLMResultModel.");
-        }
-
-        return LLMResultModelValidator.Validate(result, followUpQuestionAllowed);
+        return normalizedContent;
     }
 
     private static string RemoveCodeFences(string content)

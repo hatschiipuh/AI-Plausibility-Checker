@@ -45,7 +45,7 @@ describe('AccountMenuComponent', () => {
 
   it('renders a login menu entry when the user is not authenticated', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('[aria-label="Account-Menü öffnen"]')).toBeTruthy();
+    expect(compiled.querySelector('[aria-label="Open account menu"]')).toBeTruthy();
   });
 
   it('opens the auth dialog and clears a previous error when not authenticated', () => {
