@@ -1,4 +1,5 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Builder;
 
 namespace ValidationScoringService.Api.Tests.Llm;
 
@@ -29,8 +30,8 @@ public sealed class LLMExtractClaimsPromptBuilderTests
             InitialAnswer = "In Berlin, seit 2019.",
             Inquiries =
             [
-                new VSScoreStepRequestInquiry { Inquiry = "Was arbeitest du?", UserAnswer = "Lehrer." },
-                new VSScoreStepRequestInquiry { Inquiry = "Und davor?", UserAnswer = "Hamburg." }
+                new VSInquiryModel { Inquiry = "Was arbeitest du?", UserAnswer = "Lehrer." },
+                new VSInquiryModel { Inquiry = "Und davor?", UserAnswer = "Hamburg." }
             ]
         });
 

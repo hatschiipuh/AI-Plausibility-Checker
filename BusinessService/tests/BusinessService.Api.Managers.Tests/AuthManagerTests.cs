@@ -1,11 +1,11 @@
+using BusinessService.Api.Clients.ClaimMemoryService;
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Security;
+using BusinessService.Domain;
 using BusinessService.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using BusinessService.Api.Clients.ClaimMemoryService;
 using Moq;
-using User = BusinessService.Domain.User;
 
 namespace BusinessService.Api.Managers.Tests;
 
@@ -72,7 +72,7 @@ public sealed class AuthManagerTests
     }
 
     [Fact]
-    public async Task RegisterAsync_ThrowsInvalidOperationException_WhenEmailAlreadyExists()
+    public async Task RegisterAsync_ThrowsConflictException_WhenEmailAlreadyExists()
     {
         await using var dbContext = CreateDbContext();
         var authManager = CreateAuthManager(dbContext);
@@ -93,7 +93,7 @@ public sealed class AuthManagerTests
             Password = "anothersecret123"
         };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => authManager.RegisterAsync(duplicateRequest, CancellationToken.None));
+        await Assert.ThrowsAsync<ConflictException>(() => authManager.RegisterAsync(duplicateRequest, CancellationToken.None));
     }
 
     [Fact]
@@ -115,18 +115,18 @@ public sealed class AuthManagerTests
     }
 
     [Fact]
-    public async Task LoginAsync_ThrowsInvalidOperationException_WhenUserDoesNotExist()
+    public async Task LoginAsync_ThrowsUnauthorizedAccessException_WhenUserDoesNotExist()
     {
         await using var dbContext = CreateDbContext();
         var authManager = CreateAuthManager(dbContext);
 
         var request = new LoginRequest { Email = "unknown@example.com", Password = "supersecret123" };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => authManager.LoginAsync(request, CancellationToken.None));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => authManager.LoginAsync(request, CancellationToken.None));
     }
 
     [Fact]
-    public async Task LoginAsync_ThrowsInvalidOperationException_WhenPasswordIsWrong()
+    public async Task LoginAsync_ThrowsUnauthorizedAccessException_WhenPasswordIsWrong()
     {
         await using var dbContext = CreateDbContext();
         var authManager = CreateAuthManager(dbContext);
@@ -137,7 +137,7 @@ public sealed class AuthManagerTests
 
         var request = new LoginRequest { Email = "jane@example.com", Password = "wrongpassword" };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => authManager.LoginAsync(request, CancellationToken.None));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => authManager.LoginAsync(request, CancellationToken.None));
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class AuthManagerTests
             new RegisterRequest { Email = "jane@example.com", DisplayName = "Jane Doe", Password = "supersecret123" },
             CancellationToken.None);
 
-        var validation = new BusinessService.Domain.Validation
+        var validation = new Validation
         {
             Id = Guid.NewGuid(),
             UserId = registerResponse.User.Id,

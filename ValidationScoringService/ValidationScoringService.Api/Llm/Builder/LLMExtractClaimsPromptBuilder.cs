@@ -1,4 +1,7 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
+
+namespace ValidationScoringService.Api.Llm.Builder;
 
 public static class LLMExtractClaimsPromptBuilder
 {

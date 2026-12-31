@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMClaimJudgment
 {
     public int? NewClaimIndex { get; set; }

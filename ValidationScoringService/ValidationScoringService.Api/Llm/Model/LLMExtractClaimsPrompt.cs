@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMExtractClaimsPrompt
 {
     public string Question { get; init; } = string.Empty;

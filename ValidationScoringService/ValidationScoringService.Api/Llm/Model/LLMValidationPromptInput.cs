@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 
-public class LLMValidationPromptInput
+namespace ValidationScoringService.Api.Llm.Model;
+
+public sealed class LLMValidationPromptInput
 {
     public string Question { get; init; } = string.Empty;
     public string InitialAnswer { get; init; } = string.Empty;

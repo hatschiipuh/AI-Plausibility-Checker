@@ -2,10 +2,12 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Moq.Protected;
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm;
 using ValidationScoringService.Api.Tests.TestData;
 
 namespace ValidationScoringService.Api.Tests.Llm;
@@ -59,7 +61,7 @@ public sealed class LLMPerplexityClientTests
             Model = "perplexity/sonar"
         });
 
-        var client = new LLMPerplexityClient(httpClient, settings);
+        var client = new LLMPerplexityClient(httpClient, settings, NullLogger<LLMPerplexityClient>.Instance);
 
         var result = await client.EvaluateStepAsync(
             AiScoreStepRequestBuilder.CreateValidRequest(),
@@ -138,7 +140,7 @@ public sealed class LLMPerplexityClientTests
     {
         var client = CreateClient("""{"output":[]}""");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<LLMResponseException>(() =>
             client.ExtractClaimsAsync(ExtractionRequest(), CancellationToken.None));
     }
 
@@ -147,7 +149,7 @@ public sealed class LLMPerplexityClientTests
     {
         var client = CreateClient(AgentResponse("{\"claims\":[{\"category\":"));
 
-        await Assert.ThrowsAnyAsync<JsonException>(() =>
+        await Assert.ThrowsAsync<LLMResponseException>(() =>
             client.ExtractClaimsAsync(ExtractionRequest(), CancellationToken.None));
     }
 
@@ -156,7 +158,7 @@ public sealed class LLMPerplexityClientTests
     {
         var client = CreateClient(AgentResponse("""{"items":[]}"""));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<LLMResponseException>(() =>
             client.ExtractClaimsAsync(ExtractionRequest(), CancellationToken.None));
     }
 
@@ -230,6 +232,6 @@ public sealed class LLMPerplexityClientTests
             Model = "perplexity/sonar"
         });
 
-        return new LLMPerplexityClient(httpClient, settings, logger);
+        return new LLMPerplexityClient(httpClient, settings, logger ?? NullLogger<LLMPerplexityClient>.Instance);
     }
 }

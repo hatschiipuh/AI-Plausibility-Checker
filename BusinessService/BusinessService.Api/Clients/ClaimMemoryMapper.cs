@@ -6,18 +6,18 @@ namespace BusinessService.Api.Clients;
 public static class ClaimMemoryMapper
 {
     public static Memory.ClaimModel ToMemoryClaim(
-        Scoring.VSExtractedClaim claim, Guid validationId, Guid stepId) => new()
-    {
-        Category = MapEnum<Memory.ClaimCategory>(claim.Category),
-        Subject = MapEnum<Memory.ClaimSubject>(claim.Subject),
-        Text = claim.Text,
-        ValidFrom = claim.ValidFrom,
-        ValidTo = claim.ValidTo,
-        CreatedInValidationId = validationId,
-        CreatedInStepId = stepId
-    };
+        Scoring.VSExtractedClaimModel claim, Guid validationId, Guid stepId) => new()
+        {
+            Category = MapEnum<Memory.ClaimCategory>(claim.Category),
+            Subject = MapEnum<Memory.ClaimSubject>(claim.Subject),
+            Text = claim.Text,
+            ValidFrom = claim.ValidFrom,
+            ValidTo = claim.ValidTo,
+            CreatedInValidationId = validationId,
+            CreatedInStepId = stepId
+        };
 
-    public static Scoring.VSClaimCandidate ToScoringCandidate(Memory.ClaimCandidateModel candidate) => new()
+    public static Scoring.VSClaimCandidateModel ToScoringCandidate(Memory.ClaimCandidateModel candidate) => new()
     {
         Id = candidate.Id,
         Category = MapEnum<Scoring.VSClaimCategory>(candidate.Category),

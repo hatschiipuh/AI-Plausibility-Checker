@@ -43,6 +43,7 @@ The repository contains `BusinessService`, `ValidationScoringService`, `ClaimMem
 - Reuse existing types, conventions, and utilities where possible.
 - Do not restructure unrelated parts of the code unless explicitly requested.
 - Keep changes scoped to the actual problem and add or update tests when behavior changes.
+- Update `README.md` when architecture, configuration, ports, or setup steps change.
 - Changes go through feature branches named `hatschiipuh/<Name>` and pull requests. Never commit directly to `main`.
 
 ## Collaboration

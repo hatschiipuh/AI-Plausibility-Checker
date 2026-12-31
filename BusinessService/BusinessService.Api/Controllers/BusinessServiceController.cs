@@ -1,9 +1,9 @@
 using System.Net.Mime;
+using System.Security.Claims;
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Managers;
-using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using ClaimMemoryApiException = BusinessService.Api.Clients.ClaimMemoryService.ApiException;
 using ValidationScoringApiException = BusinessService.Api.Clients.ValidationScoringService.ApiException;
 
@@ -23,33 +23,33 @@ public sealed class BusinessServiceController : ControllerBase
     }
 
     [HttpPost("Validations/CreateValidation")]
-    public Task<ActionResult<Validation>> CreateValidationAsync([FromBody] CreateValidationRequest request, CancellationToken cancellationToken)
+    public Task<ActionResult<ValidationModel>> CreateValidationAsync([FromBody] CreateValidationRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
-            return Task.FromResult<ActionResult<Validation>>(Unauthorized());
+            return Task.FromResult<ActionResult<ValidationModel>>(Unauthorized());
         }
 
-        return ExecuteAsync(() => manager.CreateValidationAsync(currentUserId,request, cancellationToken));
+        return ExecuteAsync(() => manager.CreateValidationAsync(currentUserId, request, cancellationToken));
     }
 
     [HttpGet("Validations/GetValidationsForUser")]
-    public Task<ActionResult<IReadOnlyList<ValidationListItem>>> GetValidationsForCurrentUserAsync(CancellationToken cancellationToken)
+    public Task<ActionResult<IReadOnlyList<ValidationListItemModel>>> GetValidationsForCurrentUserAsync(CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
-            return Task.FromResult<ActionResult<IReadOnlyList<ValidationListItem>>>(Unauthorized());
+            return Task.FromResult<ActionResult<IReadOnlyList<ValidationListItemModel>>>(Unauthorized());
         }
 
         return ExecuteAsync(() => manager.GetValidationsForCurrentUserAsync(currentUserId, cancellationToken));
     }
 
     [HttpGet("Validations/GetValidationDetails")]
-    public Task<ActionResult<ValidationDetails>> GetValidationDetailsAsync([FromQuery] Guid validationId, CancellationToken cancellationToken)
+    public Task<ActionResult<ValidationDetailsModel>> GetValidationDetailsAsync([FromQuery] Guid validationId, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
-            return Task.FromResult<ActionResult<ValidationDetails>>(Unauthorized());
+            return Task.FromResult<ActionResult<ValidationDetailsModel>>(Unauthorized());
         }
 
         return ExecuteAsync(() => manager.GetValidationDetailsAsync(currentUserId, validationId, cancellationToken));
@@ -81,9 +81,9 @@ public sealed class BusinessServiceController : ControllerBase
         {
             return NotFound();
         }
-        catch (InvalidOperationException ex)
+        catch (ConflictException ex)
         {
-            return BadRequest(ex.Message);
+            return Conflict(ex.Message);
         }
         catch (HttpRequestException)
         {

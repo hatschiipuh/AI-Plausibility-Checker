@@ -1,4 +1,7 @@
 using System.Text.Json;
+using ValidationScoringService.Api.Llm.Model;
+
+namespace ValidationScoringService.Api.Llm;
 
 public static class LLMExtractClaimsPromptToAgentRequestMapper
 {

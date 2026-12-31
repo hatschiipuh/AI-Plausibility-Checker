@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ValidationScoringService.Api.Contracts;
 
-public class VSScoreStepRequestInquiry
+public sealed class VSInquiryModel
 {
     [Required]
     [StringLength(ValidationInputLimits.MaximumInquiryCharacters)]

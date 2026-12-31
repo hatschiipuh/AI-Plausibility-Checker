@@ -1,4 +1,5 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm;
 
 namespace ValidationScoringService.Api.Tests.Llm;
 

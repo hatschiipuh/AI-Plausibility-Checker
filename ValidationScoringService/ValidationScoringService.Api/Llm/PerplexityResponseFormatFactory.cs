@@ -2,6 +2,8 @@
 using System.Text.Json;
 using ValidationScoringService.Api.Contracts;
 
+namespace ValidationScoringService.Api.Llm;
+
 public static class PerplexityResponseFormatFactory
 {
     public static PerplexityResponseFormat CreateValidationResult(bool includeClaimJudgments = false)

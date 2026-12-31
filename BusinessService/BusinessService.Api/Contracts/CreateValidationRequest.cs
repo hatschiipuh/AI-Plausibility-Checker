@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BusinessService.Api.Contracts;
 
-public class CreateValidationRequest
+public sealed class CreateValidationRequest
 {
     [Required]
     [StringLength(ValidationInputLimits.MaximumQuestionCharacters)]

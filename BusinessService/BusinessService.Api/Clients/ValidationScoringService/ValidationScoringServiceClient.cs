@@ -373,7 +373,7 @@ namespace BusinessService.Api.Clients.ValidationScoringService
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class VSClaimCandidate
+    public partial class VSClaimCandidateModel
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("id")]
@@ -410,11 +410,11 @@ namespace BusinessService.Api.Clients.ValidationScoringService
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class VSClaimCandidates
+    public partial class VSClaimCandidatesModel
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("candidates")]
-        public System.Collections.Generic.ICollection<VSClaimCandidate> Candidates { get; set; }
+        public System.Collections.Generic.ICollection<VSClaimCandidateModel> Candidates { get; set; }
 
     }
 
@@ -452,7 +452,7 @@ namespace BusinessService.Api.Clients.ValidationScoringService
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class VSClaimJudgment
+    public partial class VSClaimJudgmentModel
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("newClaimIndex")]
@@ -517,7 +517,7 @@ namespace BusinessService.Api.Clients.ValidationScoringService
         [System.Text.Json.Serialization.JsonPropertyName("inquiries")]
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.MaxLength(10)]
-        public System.Collections.Generic.ICollection<VSScoreStepRequestInquiry> Inquiries { get; set; } = new System.Collections.ObjectModel.Collection<VSScoreStepRequestInquiry>();
+        public System.Collections.Generic.ICollection<VSInquiryModel> Inquiries { get; set; } = new System.Collections.ObjectModel.Collection<VSInquiryModel>();
 
     }
 
@@ -526,12 +526,12 @@ namespace BusinessService.Api.Clients.ValidationScoringService
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("claims")]
-        public System.Collections.Generic.ICollection<VSExtractedClaim> Claims { get; set; }
+        public System.Collections.Generic.ICollection<VSExtractedClaimModel> Claims { get; set; }
 
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class VSExtractedClaim
+    public partial class VSExtractedClaimModel
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("category")]
@@ -556,6 +556,22 @@ namespace BusinessService.Api.Clients.ValidationScoringService
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class VSInquiryModel
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("inquiry")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.ComponentModel.DataAnnotations.StringLength(2000)]
+        public string Inquiry { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("userAnswer")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.ComponentModel.DataAnnotations.StringLength(8000)]
+        public string UserAnswer { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class VSScoreStepRequest
     {
 
@@ -575,32 +591,16 @@ namespace BusinessService.Api.Clients.ValidationScoringService
         [System.Text.Json.Serialization.JsonPropertyName("inquiries")]
         [System.ComponentModel.DataAnnotations.Required]
         [System.ComponentModel.DataAnnotations.MaxLength(10)]
-        public System.Collections.Generic.ICollection<VSScoreStepRequestInquiry> Inquiries { get; set; } = new System.Collections.ObjectModel.Collection<VSScoreStepRequestInquiry>();
+        public System.Collections.Generic.ICollection<VSInquiryModel> Inquiries { get; set; } = new System.Collections.ObjectModel.Collection<VSInquiryModel>();
 
         [System.Text.Json.Serialization.JsonPropertyName("newClaims")]
-        public System.Collections.Generic.ICollection<VSExtractedClaim> NewClaims { get; set; }
+        public System.Collections.Generic.ICollection<VSExtractedClaimModel> NewClaims { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("candidates")]
-        public System.Collections.Generic.ICollection<VSClaimCandidates> Candidates { get; set; }
+        public System.Collections.Generic.ICollection<VSClaimCandidatesModel> Candidates { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("sourceAnswers")]
-        public System.Collections.Generic.ICollection<VSSourceAnswer> SourceAnswers { get; set; }
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class VSScoreStepRequestInquiry
-    {
-
-        [System.Text.Json.Serialization.JsonPropertyName("inquiry")]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        [System.ComponentModel.DataAnnotations.StringLength(2000)]
-        public string Inquiry { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("userAnswer")]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        [System.ComponentModel.DataAnnotations.StringLength(8000)]
-        public string UserAnswer { get; set; }
+        public System.Collections.Generic.ICollection<VSSourceAnswerModel> SourceAnswers { get; set; }
 
     }
 
@@ -621,12 +621,12 @@ namespace BusinessService.Api.Clients.ValidationScoringService
         public string NextInquiry { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("pairJudgments")]
-        public System.Collections.Generic.ICollection<VSClaimJudgment> PairJudgments { get; set; }
+        public System.Collections.Generic.ICollection<VSClaimJudgmentModel> PairJudgments { get; set; }
 
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class VSSourceAnswer
+    public partial class VSSourceAnswerModel
     {
 
         [System.Text.Json.Serialization.JsonPropertyName("id")]

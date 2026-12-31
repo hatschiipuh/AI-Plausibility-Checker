@@ -5,8 +5,9 @@ import { vi, type Mock } from 'vitest';
 import { AuthService } from './auth.service';
 import {
   BusinessServiceClient,
-  Validation,
-  ValidationDetails,
+  ValidationModel,
+  ValidationDetailsModel,
+  SwaggerException,
   ValidateStepResponse,
 } from './api/business-service-client';
 import { App } from './app';
@@ -73,7 +74,7 @@ describe('App', () => {
   });
 
   it('prevents duplicate create requests and reports failures', () => {
-    const response = new Subject<Validation>();
+    const response = new Subject<ValidationModel>();
     createValidation.mockReturnValue(response.asObservable());
     app.question = 'Question?';
     app.initialAnswer = 'Initial answer';
@@ -98,7 +99,7 @@ describe('App', () => {
   });
 
   it('prevents duplicate scoring requests while one is pending', () => {
-    const createResponse = new Subject<Validation>();
+    const createResponse = new Subject<ValidationModel>();
     const validateResponse = new Subject<ValidateStepResponse>();
     createValidation.mockReturnValue(createResponse.asObservable());
     validateStep.mockReturnValue(validateResponse.asObservable());
@@ -106,7 +107,7 @@ describe('App', () => {
     app.initialAnswer = 'Initial answer';
 
     app.onCreateValidation();
-    createResponse.next(new Validation({ id: 'validation-id' }));
+    createResponse.next(new ValidationModel({ id: 'validation-id' }));
     fixture.detectChanges();
 
     // A second create request while the triggered scoring step is still pending
@@ -118,11 +119,11 @@ describe('App', () => {
   });
 
   it('retains a failed validation step and allows retry', () => {
-    createValidation.mockReturnValue(of(new Validation({ id: 'validation-id' })));
+    createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
     validateStep
       .mockReturnValueOnce(throwError(() => new Error('Scoring unavailable')))
       .mockReturnValue(of(new ValidateStepResponse({ isCompleted: true, score: 0.8 })));
-    getValidationDetails.mockReturnValue(of(new ValidationDetails({ steps: [] })));
+    getValidationDetails.mockReturnValue(of(new ValidationDetailsModel({ steps: [] })));
     app.question = 'Question?';
     app.initialAnswer = 'Initial answer';
 
@@ -144,12 +145,31 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('reports a completed validation without offering a retry', () => {
+    createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
+    validateStep.mockReturnValue(
+      throwError(
+        () => new SwaggerException('Conflict', 409, 'Validation is already completed.', {}, null),
+      ),
+    );
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'This validation is already completed.',
+    );
+    expect(fixture.nativeElement.querySelector('.request-error button')).toBeNull();
+  });
+
   it('allows retrying a failed validation details request', () => {
-    createValidation.mockReturnValue(of(new Validation({ id: 'validation-id' })));
+    createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
     validateStep.mockReturnValue(of(new ValidateStepResponse({ isCompleted: true, score: 0.8 })));
     getValidationDetails
       .mockReturnValueOnce(throwError(() => new Error('Details unavailable')))
-      .mockReturnValue(of(new ValidationDetails({ steps: [] })));
+      .mockReturnValue(of(new ValidationDetailsModel({ steps: [] })));
     app.question = 'Question?';
     app.initialAnswer = 'Initial answer';
 

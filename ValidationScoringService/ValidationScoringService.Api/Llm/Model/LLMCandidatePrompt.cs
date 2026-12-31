@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMCandidatePrompt
 {
     public Guid Id { get; init; }

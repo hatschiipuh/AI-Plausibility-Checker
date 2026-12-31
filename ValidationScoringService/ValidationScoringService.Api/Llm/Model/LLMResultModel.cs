@@ -1,3 +1,5 @@
+namespace ValidationScoringService.Api.Llm.Model;
+
 public sealed class LLMResultModel
 {
     public double Score { get; set; }

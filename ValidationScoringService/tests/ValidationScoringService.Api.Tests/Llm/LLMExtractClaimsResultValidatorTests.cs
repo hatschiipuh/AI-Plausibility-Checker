@@ -1,4 +1,6 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Model;
 
 namespace ValidationScoringService.Api.Tests.Llm;
 
@@ -25,13 +27,13 @@ public sealed class LLMExtractClaimsResultValidatorTests
     [Fact]
     public void Validate_WithMissingResult_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() => LLMExtractClaimsResultValidator.Validate(null));
+        Assert.Throws<LLMResponseException>(() => LLMExtractClaimsResultValidator.Validate(null));
     }
 
     [Fact]
     public void Validate_WithMissingClaimList_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<LLMResponseException>(() =>
             LLMExtractClaimsResultValidator.Validate(new LLMExtractClaimsResult()));
     }
 
@@ -118,11 +120,11 @@ public sealed class LLMExtractClaimsResultValidatorTests
         string? text = "User lives in Berlin since 2019",
         string? validFrom = "2019-01-01",
         string? validTo = null) => new()
-    {
-        Category = category,
-        Subject = subject,
-        Text = text,
-        ValidFrom = validFrom,
-        ValidTo = validTo
-    };
+        {
+            Category = category,
+            Subject = subject,
+            Text = text,
+            ValidFrom = validFrom,
+            ValidTo = validTo
+        };
 }

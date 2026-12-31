@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BusinessService.Api.Contracts;
 
-public class ValidateStepRequest
+public sealed class ValidateStepRequest
 {
     [Required]
     [StringLength(ValidationInputLimits.MaximumInquiryCharacters)]

@@ -1,6 +1,6 @@
 namespace BusinessService.Api.Contracts;
 
-public class ValidateStepResponse
+public sealed class ValidateStepResponse
 {
     public Guid ValidationId { get; set; }
     public bool IsCompleted { get; set; }

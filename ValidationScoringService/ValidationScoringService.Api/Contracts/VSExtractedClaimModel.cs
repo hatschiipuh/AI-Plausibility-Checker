@@ -1,6 +1,6 @@
 namespace ValidationScoringService.Api.Contracts;
 
-public sealed class VSExtractedClaim
+public sealed class VSExtractedClaimModel
 {
     public VSClaimCategory Category { get; set; }
     public VSClaimSubject Subject { get; set; }

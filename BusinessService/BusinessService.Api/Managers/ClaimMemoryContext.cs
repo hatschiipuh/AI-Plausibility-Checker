@@ -5,9 +5,9 @@ namespace BusinessService.Api.Managers;
 
 public sealed class ClaimMemoryContext
 {
-    public List<Scoring.VSExtractedClaim> Claims { get; } = [];
+    public List<Scoring.VSExtractedClaimModel> Claims { get; } = [];
     public List<List<Memory.ClaimCandidateModel>> Candidates { get; } = [];
-    public List<Scoring.VSClaimCandidates> ScoringCandidates { get; } = [];
-    public List<Scoring.VSSourceAnswer> SourceAnswers { get; } = [];
+    public List<Scoring.VSClaimCandidatesModel> ScoringCandidates { get; } = [];
+    public List<Scoring.VSSourceAnswerModel> SourceAnswers { get; } = [];
     public HashSet<int> IncompleteCandidates { get; } = [];
 }

@@ -1,6 +1,6 @@
 namespace BusinessService.Api.Contracts;
 
-public class ValidationStep
+public sealed class ValidationStepModel
 {
     public Guid Id { get; set; }
     public DateTime CreatedAt { get; set; }

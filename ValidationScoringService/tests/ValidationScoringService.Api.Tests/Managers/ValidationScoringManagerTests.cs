@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Llm;
+using ValidationScoringService.Api.Llm.Model;
 using ValidationScoringService.Api.Managers;
 using ValidationScoringService.Api.Tests.TestData;
 
@@ -55,7 +56,7 @@ public sealed class ValidationScoringManagerTests
                 request.Inquiries =
                 [
                     .. Enumerable.Range(0, ValidationInputLimits.MaximumFollowUpQuestions + 1)
-                        .Select(_ => new VSScoreStepRequestInquiry
+                        .Select(_ => new VSInquiryModel
                         {
                             Inquiry = "Follow-up question",
                             UserAnswer = "Follow-up answer"
@@ -116,7 +117,7 @@ public sealed class ValidationScoringManagerTests
         request.Inquiries =
         [
             .. Enumerable.Range(0, ValidationInputLimits.MaximumFollowUpQuestions)
-                .Select(index => new VSScoreStepRequestInquiry
+                .Select(index => new VSInquiryModel
                 {
                     Inquiry = $"Follow-up question {index + 1}",
                     UserAnswer = "Follow-up answer"
@@ -150,7 +151,7 @@ public sealed class ValidationScoringManagerTests
         request.Inquiries =
         [
             .. Enumerable.Range(0, 4)
-                .Select(_ => new VSScoreStepRequestInquiry
+                .Select(_ => new VSInquiryModel
                 {
                     Inquiry = new string('q', ValidationInputLimits.MaximumInquiryCharacters),
                     UserAnswer = new string('a', ValidationInputLimits.MaximumUserAnswerCharacters)

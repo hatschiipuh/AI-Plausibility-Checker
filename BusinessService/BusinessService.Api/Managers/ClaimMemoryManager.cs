@@ -16,7 +16,7 @@ public sealed class ClaimMemoryManager(
     ILogger<ClaimMemoryManager> logger)
 {
     public async Task<ClaimMemoryContext> PrepareAsync(
-        Guid userId, string question, string initialAnswer, List<Scoring.VSScoreStepRequestInquiry> inquiries,
+        Guid userId, string question, string initialAnswer, List<Scoring.VSInquiryModel> inquiries,
         CancellationToken cancellationToken)
     {
         var context = new ClaimMemoryContext();
@@ -45,7 +45,7 @@ public sealed class ClaimMemoryManager(
         for (var index = 0; index < context.Claims.Count; index++)
         {
             context.Candidates.Add([]);
-            context.ScoringCandidates.Add(new Scoring.VSClaimCandidates { Candidates = new List<Scoring.VSClaimCandidate>() });
+            context.ScoringCandidates.Add(new Scoring.VSClaimCandidatesModel { Candidates = new List<Scoring.VSClaimCandidateModel>() });
         }
 
         if (context.Claims.Count == 0)
@@ -181,7 +181,7 @@ public sealed class ClaimMemoryManager(
     }
 
     private bool TryMapClaim(
-        Scoring.VSExtractedClaim extractedClaim, Guid validationId, Guid stepId, out Memory.ClaimModel claim)
+        Scoring.VSExtractedClaimModel extractedClaim, Guid validationId, Guid stepId, out Memory.ClaimModel claim)
     {
         try
         {
@@ -196,7 +196,7 @@ public sealed class ClaimMemoryManager(
         }
     }
 
-    private async Task<Dictionary<Guid, Scoring.VSSourceAnswer>> LoadSourceAnswersAsync(
+    private async Task<Dictionary<Guid, Scoring.VSSourceAnswerModel>> LoadSourceAnswersAsync(
         Guid userId, List<Guid> stepIds, CancellationToken cancellationToken)
     {
         if (stepIds.Count == 0)
@@ -217,7 +217,7 @@ public sealed class ClaimMemoryManager(
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        return steps.ToDictionary(step => step.Id, step => new Scoring.VSSourceAnswer
+        return steps.ToDictionary(step => step.Id, step => new Scoring.VSSourceAnswerModel
         {
             Id = step.Id,
             Inquiry = step.IsFirstStep ? step.Question : step.Inquiry,
@@ -225,7 +225,7 @@ public sealed class ClaimMemoryManager(
         });
     }
 
-    private void SelectScoringCandidates(ClaimMemoryContext context, Dictionary<Guid, Scoring.VSSourceAnswer> sourceAnswers)
+    private void SelectScoringCandidates(ClaimMemoryContext context, Dictionary<Guid, Scoring.VSSourceAnswerModel> sourceAnswers)
     {
         var remainingClaimCharacters = ValidationInputLimits.MaximumClaimPromptCharacters
             - context.Claims.Sum(claim => claim.Text.Length);
@@ -294,7 +294,7 @@ public sealed class ClaimMemoryManager(
     private void LogFailure(string operation, Exception exception) =>
         logger.LogWarning("Claim memory {Operation} failed ({ErrorType}).", operation, exception.GetType().Name);
 
-    private static bool IsValidClaim(Scoring.VSExtractedClaim? claim) =>
+    private static bool IsValidClaim(Scoring.VSExtractedClaimModel? claim) =>
         claim is not null && Enum.IsDefined(claim.Category) && Enum.IsDefined(claim.Subject)
         && !string.IsNullOrWhiteSpace(claim.Text) && claim.Text.Length <= ValidationInputLimits.MaximumClaimTextCharacters
         && (claim.ValidFrom is null || claim.ValidTo is null || claim.ValidFrom <= claim.ValidTo);
@@ -307,7 +307,7 @@ public sealed class ClaimMemoryManager(
         && double.IsFinite(candidate.Similarity) && candidate.Similarity is >= -1 and <= 1
         && (candidate.ValidFrom is null || candidate.ValidTo is null || candidate.ValidFrom <= candidate.ValidTo);
 
-    private static bool IsValidSourceAnswer(Scoring.VSSourceAnswer sourceAnswer) =>
+    private static bool IsValidSourceAnswer(Scoring.VSSourceAnswerModel sourceAnswer) =>
         !string.IsNullOrWhiteSpace(sourceAnswer.Inquiry)
         && sourceAnswer.Inquiry.Length <= Math.Max(
             ValidationInputLimits.MaximumQuestionCharacters, ValidationInputLimits.MaximumInquiryCharacters)

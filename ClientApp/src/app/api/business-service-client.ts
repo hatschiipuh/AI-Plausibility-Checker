@@ -28,7 +28,7 @@ export interface IBusinessServiceClient {
     /**
      * @return OK
      */
-    meGET(): Observable<User>;
+    meGET(): Observable<UserModel>;
     /**
      * @return OK
      */
@@ -37,16 +37,16 @@ export interface IBusinessServiceClient {
      * @param body (optional) 
      * @return OK
      */
-    createValidation(body: CreateValidationRequest | undefined): Observable<Validation>;
+    createValidation(body: CreateValidationRequest | undefined): Observable<ValidationModel>;
     /**
      * @return OK
      */
-    getValidationsForUser(): Observable<ValidationListItem[]>;
+    getValidationsForUser(): Observable<ValidationListItemModel[]>;
     /**
      * @param validationId (optional) 
      * @return OK
      */
-    getValidationDetails(validationId: string | undefined): Observable<ValidationDetails>;
+    getValidationDetails(validationId: string | undefined): Observable<ValidationDetailsModel>;
     /**
      * @param validationId (optional) 
      * @param body (optional) 
@@ -183,7 +183,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
     /**
      * @return OK
      */
-    meGET(): Observable<User> {
+    meGET(): Observable<UserModel> {
         let url_ = this.baseUrl + "/api/Auth/me";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -202,14 +202,14 @@ export class BusinessServiceClient implements IBusinessServiceClient {
                 try {
                     return this.processMeGET(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<User>;
+                    return _observableThrow(e) as any as Observable<UserModel>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<User>;
+                return _observableThrow(response_) as any as Observable<UserModel>;
         }));
     }
 
-    protected processMeGET(response: HttpResponseBase): Observable<User> {
+    protected processMeGET(response: HttpResponseBase): Observable<UserModel> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -220,7 +220,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
             let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result200 = User.fromJS(resultData200);
+            result200 = UserModel.fromJS(resultData200);
             return _observableOf(result200);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -282,7 +282,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
      * @param body (optional) 
      * @return OK
      */
-    createValidation(body: CreateValidationRequest | undefined): Observable<Validation> {
+    createValidation(body: CreateValidationRequest | undefined): Observable<ValidationModel> {
         let url_ = this.baseUrl + "/api/BusinessService/Validations/CreateValidation";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -305,14 +305,14 @@ export class BusinessServiceClient implements IBusinessServiceClient {
                 try {
                     return this.processCreateValidation(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<Validation>;
+                    return _observableThrow(e) as any as Observable<ValidationModel>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<Validation>;
+                return _observableThrow(response_) as any as Observable<ValidationModel>;
         }));
     }
 
-    protected processCreateValidation(response: HttpResponseBase): Observable<Validation> {
+    protected processCreateValidation(response: HttpResponseBase): Observable<ValidationModel> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -323,7 +323,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
             let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result200 = Validation.fromJS(resultData200);
+            result200 = ValidationModel.fromJS(resultData200);
             return _observableOf(result200);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -337,7 +337,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
     /**
      * @return OK
      */
-    getValidationsForUser(): Observable<ValidationListItem[]> {
+    getValidationsForUser(): Observable<ValidationListItemModel[]> {
         let url_ = this.baseUrl + "/api/BusinessService/Validations/GetValidationsForUser";
         url_ = url_.replace(/[?&]$/, "");
 
@@ -356,14 +356,14 @@ export class BusinessServiceClient implements IBusinessServiceClient {
                 try {
                     return this.processGetValidationsForUser(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<ValidationListItem[]>;
+                    return _observableThrow(e) as any as Observable<ValidationListItemModel[]>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<ValidationListItem[]>;
+                return _observableThrow(response_) as any as Observable<ValidationListItemModel[]>;
         }));
     }
 
-    protected processGetValidationsForUser(response: HttpResponseBase): Observable<ValidationListItem[]> {
+    protected processGetValidationsForUser(response: HttpResponseBase): Observable<ValidationListItemModel[]> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -377,7 +377,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
             if (Array.isArray(resultData200)) {
                 result200 = [] as any;
                 for (let item of resultData200)
-                    result200!.push(ValidationListItem.fromJS(item));
+                    result200!.push(ValidationListItemModel.fromJS(item));
             }
             else {
                 result200 = null as any;
@@ -396,7 +396,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
      * @param validationId (optional) 
      * @return OK
      */
-    getValidationDetails(validationId: string | undefined): Observable<ValidationDetails> {
+    getValidationDetails(validationId: string | undefined): Observable<ValidationDetailsModel> {
         let url_ = this.baseUrl + "/api/BusinessService/Validations/GetValidationDetails?";
         if (validationId === null)
             throw new globalThis.Error("The parameter 'validationId' cannot be null.");
@@ -419,14 +419,14 @@ export class BusinessServiceClient implements IBusinessServiceClient {
                 try {
                     return this.processGetValidationDetails(response_ as any);
                 } catch (e) {
-                    return _observableThrow(e) as any as Observable<ValidationDetails>;
+                    return _observableThrow(e) as any as Observable<ValidationDetailsModel>;
                 }
             } else
-                return _observableThrow(response_) as any as Observable<ValidationDetails>;
+                return _observableThrow(response_) as any as Observable<ValidationDetailsModel>;
         }));
     }
 
-    protected processGetValidationDetails(response: HttpResponseBase): Observable<ValidationDetails> {
+    protected processGetValidationDetails(response: HttpResponseBase): Observable<ValidationDetailsModel> {
         const status = response.status;
         const responseBlob =
             response instanceof HttpResponse ? response.body :
@@ -437,7 +437,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
             return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
             let result200: any = null;
             let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
-            result200 = ValidationDetails.fromJS(resultData200);
+            result200 = ValidationDetailsModel.fromJS(resultData200);
             return _observableOf(result200);
             }));
         } else if (status !== 200 && status !== 204) {
@@ -512,7 +512,7 @@ export class BusinessServiceClient implements IBusinessServiceClient {
 
 export class AuthResponse implements IAuthResponse {
     accessToken?: string | undefined;
-    user?: User;
+    user?: UserModel;
 
     constructor(data?: IAuthResponse) {
         if (data) {
@@ -526,7 +526,7 @@ export class AuthResponse implements IAuthResponse {
     init(_data?: any) {
         if (_data) {
             this.accessToken = _data["accessToken"];
-            this.user = _data["user"] ? User.fromJS(_data["user"]) : undefined as any;
+            this.user = _data["user"] ? UserModel.fromJS(_data["user"]) : undefined as any;
         }
     }
 
@@ -547,7 +547,7 @@ export class AuthResponse implements IAuthResponse {
 
 export interface IAuthResponse {
     accessToken?: string | undefined;
-    user?: User;
+    user?: UserModel;
 }
 
 export class CreateValidationRequest implements ICreateValidationRequest {
@@ -674,12 +674,12 @@ export interface IRegisterRequest {
     password?: string | undefined;
 }
 
-export class User implements IUser {
+export class UserModel implements IUserModel {
     id?: string;
     email?: string | undefined;
     displayName?: string | undefined;
 
-    constructor(data?: IUser) {
+    constructor(data?: IUserModel) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -696,9 +696,9 @@ export class User implements IUser {
         }
     }
 
-    static fromJS(data: any): User {
+    static fromJS(data: any): UserModel {
         data = typeof data === 'object' ? data : {};
-        let result = new User();
+        let result = new UserModel();
         result.init(data);
         return result;
     }
@@ -712,7 +712,7 @@ export class User implements IUser {
     }
 }
 
-export interface IUser {
+export interface IUserModel {
     id?: string;
     email?: string | undefined;
     displayName?: string | undefined;
@@ -810,68 +810,16 @@ export interface IValidateStepResponse {
     nextInquiry?: string | undefined;
 }
 
-export class Validation implements IValidation {
-    id?: string;
-    userId?: string;
-    question?: string | undefined;
-    initialAnswer?: string | undefined;
-    isCompleted?: boolean;
-
-    constructor(data?: IValidation) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.id = _data["id"];
-            this.userId = _data["userId"];
-            this.question = _data["question"];
-            this.initialAnswer = _data["initialAnswer"];
-            this.isCompleted = _data["isCompleted"];
-        }
-    }
-
-    static fromJS(data: any): Validation {
-        data = typeof data === 'object' ? data : {};
-        let result = new Validation();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["id"] = this.id;
-        data["userId"] = this.userId;
-        data["question"] = this.question;
-        data["initialAnswer"] = this.initialAnswer;
-        data["isCompleted"] = this.isCompleted;
-        return data;
-    }
-}
-
-export interface IValidation {
-    id?: string;
-    userId?: string;
-    question?: string | undefined;
-    initialAnswer?: string | undefined;
-    isCompleted?: boolean;
-}
-
-export class ValidationDetails implements IValidationDetails {
+export class ValidationDetailsModel implements IValidationDetailsModel {
     id?: string;
     userId?: string;
     question?: string | undefined;
     initialAnswer?: string | undefined;
     isCompleted?: boolean;
     createdAt?: string;
-    steps?: ValidationStep[] | undefined;
+    steps?: ValidationStepModel[] | undefined;
 
-    constructor(data?: IValidationDetails) {
+    constructor(data?: IValidationDetailsModel) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -891,14 +839,14 @@ export class ValidationDetails implements IValidationDetails {
             if (Array.isArray(_data["steps"])) {
                 this.steps = [] as any;
                 for (let item of _data["steps"])
-                    this.steps!.push(ValidationStep.fromJS(item));
+                    this.steps!.push(ValidationStepModel.fromJS(item));
             }
         }
     }
 
-    static fromJS(data: any): ValidationDetails {
+    static fromJS(data: any): ValidationDetailsModel {
         data = typeof data === 'object' ? data : {};
-        let result = new ValidationDetails();
+        let result = new ValidationDetailsModel();
         result.init(data);
         return result;
     }
@@ -920,23 +868,23 @@ export class ValidationDetails implements IValidationDetails {
     }
 }
 
-export interface IValidationDetails {
+export interface IValidationDetailsModel {
     id?: string;
     userId?: string;
     question?: string | undefined;
     initialAnswer?: string | undefined;
     isCompleted?: boolean;
     createdAt?: string;
-    steps?: ValidationStep[] | undefined;
+    steps?: ValidationStepModel[] | undefined;
 }
 
-export class ValidationListItem implements IValidationListItem {
+export class ValidationListItemModel implements IValidationListItemModel {
     id?: string;
     question?: string | undefined;
     isCompleted?: boolean;
     createdAt?: string;
 
-    constructor(data?: IValidationListItem) {
+    constructor(data?: IValidationListItemModel) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -954,9 +902,9 @@ export class ValidationListItem implements IValidationListItem {
         }
     }
 
-    static fromJS(data: any): ValidationListItem {
+    static fromJS(data: any): ValidationListItemModel {
         data = typeof data === 'object' ? data : {};
-        let result = new ValidationListItem();
+        let result = new ValidationListItemModel();
         result.init(data);
         return result;
     }
@@ -971,14 +919,66 @@ export class ValidationListItem implements IValidationListItem {
     }
 }
 
-export interface IValidationListItem {
+export interface IValidationListItemModel {
     id?: string;
     question?: string | undefined;
     isCompleted?: boolean;
     createdAt?: string;
 }
 
-export class ValidationStep implements IValidationStep {
+export class ValidationModel implements IValidationModel {
+    id?: string;
+    userId?: string;
+    question?: string | undefined;
+    initialAnswer?: string | undefined;
+    isCompleted?: boolean;
+
+    constructor(data?: IValidationModel) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.userId = _data["userId"];
+            this.question = _data["question"];
+            this.initialAnswer = _data["initialAnswer"];
+            this.isCompleted = _data["isCompleted"];
+        }
+    }
+
+    static fromJS(data: any): ValidationModel {
+        data = typeof data === 'object' ? data : {};
+        let result = new ValidationModel();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["userId"] = this.userId;
+        data["question"] = this.question;
+        data["initialAnswer"] = this.initialAnswer;
+        data["isCompleted"] = this.isCompleted;
+        return data;
+    }
+}
+
+export interface IValidationModel {
+    id?: string;
+    userId?: string;
+    question?: string | undefined;
+    initialAnswer?: string | undefined;
+    isCompleted?: boolean;
+}
+
+export class ValidationStepModel implements IValidationStepModel {
     id?: string;
     createdAt?: string;
     inquiry?: string | undefined;
@@ -987,7 +987,7 @@ export class ValidationStep implements IValidationStep {
     aiExplanation?: string | undefined;
     isFinal?: boolean;
 
-    constructor(data?: IValidationStep) {
+    constructor(data?: IValidationStepModel) {
         if (data) {
             for (var property in data) {
                 if (data.hasOwnProperty(property))
@@ -1008,9 +1008,9 @@ export class ValidationStep implements IValidationStep {
         }
     }
 
-    static fromJS(data: any): ValidationStep {
+    static fromJS(data: any): ValidationStepModel {
         data = typeof data === 'object' ? data : {};
-        let result = new ValidationStep();
+        let result = new ValidationStepModel();
         result.init(data);
         return result;
     }
@@ -1028,7 +1028,7 @@ export class ValidationStep implements IValidationStep {
     }
 }
 
-export interface IValidationStep {
+export interface IValidationStepModel {
     id?: string;
     createdAt?: string;
     inquiry?: string | undefined;

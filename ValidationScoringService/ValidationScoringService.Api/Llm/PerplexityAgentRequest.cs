@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 
+namespace ValidationScoringService.Api.Llm;
+
 public sealed class PerplexityAgentRequest
 {
     [JsonPropertyName("model")]

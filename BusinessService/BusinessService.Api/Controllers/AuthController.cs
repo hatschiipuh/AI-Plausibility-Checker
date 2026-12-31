@@ -40,11 +40,11 @@ public sealed class AuthController : ControllerBase
 
     [Authorize]
     [HttpGet("me")]
-    public Task<ActionResult<User>> GetCurrentUserAsync(CancellationToken cancellationToken)
+    public Task<ActionResult<UserModel>> GetCurrentUserAsync(CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
-            return Task.FromResult<ActionResult<User>>(Unauthorized());
+            return Task.FromResult<ActionResult<UserModel>>(Unauthorized());
         }
 
         return ExecuteAsync(() => manager.GetCurrentUserAsync(currentUserId, cancellationToken));
@@ -97,9 +97,13 @@ public sealed class AuthController : ControllerBase
         {
             return NotFound();
         }
-        catch (InvalidOperationException ex)
+        catch (UnauthorizedAccessException ex)
         {
-            return BadRequest(ex.Message);
+            return Unauthorized(ex.Message);
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(ex.Message);
         }
     }
 

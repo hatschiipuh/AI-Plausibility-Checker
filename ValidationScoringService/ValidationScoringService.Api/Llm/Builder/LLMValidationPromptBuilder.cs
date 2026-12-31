@@ -1,6 +1,9 @@
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Llm.Model;
 
-public class LLMValidationPromptBuilder
+namespace ValidationScoringService.Api.Llm.Builder;
+
+public sealed class LLMValidationPromptBuilder
 {
     public static LLMValidationPrompt Build(VSScoreStepRequest request)
     {
@@ -62,4 +65,3 @@ public class LLMValidationPromptBuilder
         return prompt;
     }
 }
-        
