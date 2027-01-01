@@ -122,6 +122,12 @@ The service runs at `http://localhost:5051` and uses its own SQLite database. To
 curl -X POST http://localhost:5051/api/ClaimMemory/Admin/Reembed -H "X-Api-Key: <your-admin-key>"
 ```
 
+Claims are embedded with `input_type: "document"` both when they are stored and when they are searched. The Embeddings API reserves `query` for text that a user types to search. Here the search text is itself an extracted claim, so both sides of the comparison are statements of the same kind. The service therefore refuses to start with another input type.
+
+Embeddings are stored as the int8 values that the API returns, one byte per dimension. Claims that an earlier version stored with four bytes per dimension are not converted: the search skips them and logs a warning. Remove such a database (the `claim-memory-data` volume, or the local `claimmemory.db`) and let the service create a new one.
+
+When the LLM judges a new claim to be an update of a stored one, the new claim supersedes it: the stored claim ends on the day before the new one starts, or is marked as superseded when the new claim has no start date or the same one. A new claim that starts before the stored one describes an earlier period and cannot end it; it is stored as a claim of its own, and the stored claim stays unchanged.
+
 For this showcase, both services validate user JWTs using the same symmetric signing key. A service holding that key can also issue tokens; production deployments should use asymmetric signatures instead.
 
 ### 4. ClientApp (port 4200)

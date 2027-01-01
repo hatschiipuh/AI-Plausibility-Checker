@@ -47,9 +47,6 @@ namespace ClaimMemoryService.Infrastructure.Migrations
                     b.Property<DateTime>("LastConfirmedAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("PreviousStatus")
-                        .HasColumnType("TEXT");
-
                     b.Property<DateOnly?>("PreviousValidTo")
                         .HasColumnType("TEXT");
 

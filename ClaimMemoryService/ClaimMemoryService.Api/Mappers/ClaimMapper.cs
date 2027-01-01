@@ -19,7 +19,6 @@ public static partial class ClaimMapper
     [MapperIgnoreTarget(nameof(Claim.EmbeddingModel))]
     [MapperIgnoreTarget(nameof(Claim.SupersedesClaimId))]
     [MapperIgnoreTarget(nameof(Claim.PreviousValidTo))]
-    [MapperIgnoreTarget(nameof(Claim.PreviousStatus))]
     public static partial Claim ToClaim(ClaimModel model);
 
     // Internal data that never leaves the service.
@@ -31,6 +30,5 @@ public static partial class ClaimMapper
     [MapperIgnoreSource(nameof(Claim.EmbeddingModel))]
     [MapperIgnoreSource(nameof(Claim.SupersedesClaimId))]
     [MapperIgnoreSource(nameof(Claim.PreviousValidTo))]
-    [MapperIgnoreSource(nameof(Claim.PreviousStatus))]
     public static partial ClaimCandidateModel ToCandidate(Claim claim, double similarity);
 }

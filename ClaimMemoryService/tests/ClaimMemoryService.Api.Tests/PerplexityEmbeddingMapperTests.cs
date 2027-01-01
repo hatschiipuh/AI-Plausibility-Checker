@@ -18,8 +18,8 @@ public sealed class PerplexityEmbeddingMapperTests
         };
 
         var vectors = PerplexityEmbeddingMapper.Map(response, "test", 2, 2);
-        Assert.Equal(new[] { 2f, 0f }, vectors[0]);
-        Assert.Equal(new[] { -1f, 1f }, vectors[1]);
+        Assert.Equal(new sbyte[] { 2, 0 }, vectors[0]);
+        Assert.Equal(new sbyte[] { -1, 1 }, vectors[1]);
     }
 
     [Fact]

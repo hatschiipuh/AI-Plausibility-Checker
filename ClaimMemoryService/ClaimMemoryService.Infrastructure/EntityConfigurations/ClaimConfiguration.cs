@@ -12,7 +12,6 @@ public sealed class ClaimConfiguration : IEntityTypeConfiguration<Claim>
         builder.Property(claim => claim.Category).HasConversion<string>();
         builder.Property(claim => claim.Subject).HasConversion<string>();
         builder.Property(claim => claim.Status).HasConversion<string>();
-        builder.Property(claim => claim.PreviousStatus).HasConversion<string>();
         builder.Property(claim => claim.Text).IsRequired();
         builder.Property(claim => claim.Embedding).IsRequired();
         builder.Property(claim => claim.EmbeddingModel).IsRequired();
