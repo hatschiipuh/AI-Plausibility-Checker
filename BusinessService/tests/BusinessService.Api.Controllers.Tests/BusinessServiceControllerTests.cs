@@ -53,7 +53,7 @@ public sealed class BusinessServiceControllerTests
 
         var controller = CreateController(Guid.NewGuid());
 
-        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { Inquiry = "Q", UserAnswer = "A" }, CancellationToken.None);
+        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid(), UserAnswer = "A" }, CancellationToken.None);
 
         var status = Assert.IsType<StatusCodeResult>(result.Result);
         Assert.Equal(StatusCodes.Status502BadGateway, status.StatusCode);
@@ -68,7 +68,7 @@ public sealed class BusinessServiceControllerTests
 
         var controller = CreateController(Guid.NewGuid());
 
-        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { Inquiry = "Q", UserAnswer = "A" }, CancellationToken.None);
+        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid(), UserAnswer = "A" }, CancellationToken.None);
 
         var status = Assert.IsType<StatusCodeResult>(result.Result);
         Assert.Equal(StatusCodes.Status502BadGateway, status.StatusCode);
@@ -84,7 +84,7 @@ public sealed class BusinessServiceControllerTests
 
         var controller = CreateController(userId);
 
-        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { Inquiry = "", UserAnswer = "" }, CancellationToken.None);
+        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid() }, CancellationToken.None);
 
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
         Assert.Equal("already completed", conflict.Value);

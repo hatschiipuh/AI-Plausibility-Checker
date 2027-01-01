@@ -719,8 +719,8 @@ export interface IUserModel {
 }
 
 export class ValidateStepRequest implements IValidateStepRequest {
-    inquiry!: string;
-    userAnswer!: string;
+    stepId!: string;
+    userAnswer?: string | undefined;
 
     constructor(data?: IValidateStepRequest) {
         if (data) {
@@ -733,7 +733,7 @@ export class ValidateStepRequest implements IValidateStepRequest {
 
     init(_data?: any) {
         if (_data) {
-            this.inquiry = _data["inquiry"];
+            this.stepId = _data["stepId"];
             this.userAnswer = _data["userAnswer"];
         }
     }
@@ -747,15 +747,15 @@ export class ValidateStepRequest implements IValidateStepRequest {
 
     toJSON(data?: any) {
         data = typeof data === 'object' ? data : {};
-        data["inquiry"] = this.inquiry;
+        data["stepId"] = this.stepId;
         data["userAnswer"] = this.userAnswer;
         return data;
     }
 }
 
 export interface IValidateStepRequest {
-    inquiry: string;
-    userAnswer: string;
+    stepId: string;
+    userAnswer?: string | undefined;
 }
 
 export class ValidateStepResponse implements IValidateStepResponse {
@@ -764,6 +764,7 @@ export class ValidateStepResponse implements IValidateStepResponse {
     score?: number;
     aiExplanation?: string | undefined;
     nextInquiry?: string | undefined;
+    nextStepId?: string | undefined;
 
     constructor(data?: IValidateStepResponse) {
         if (data) {
@@ -781,6 +782,7 @@ export class ValidateStepResponse implements IValidateStepResponse {
             this.score = _data["score"];
             this.aiExplanation = _data["aiExplanation"];
             this.nextInquiry = _data["nextInquiry"];
+            this.nextStepId = _data["nextStepId"];
         }
     }
 
@@ -798,6 +800,7 @@ export class ValidateStepResponse implements IValidateStepResponse {
         data["score"] = this.score;
         data["aiExplanation"] = this.aiExplanation;
         data["nextInquiry"] = this.nextInquiry;
+        data["nextStepId"] = this.nextStepId;
         return data;
     }
 }
@@ -808,6 +811,7 @@ export interface IValidateStepResponse {
     score?: number;
     aiExplanation?: string | undefined;
     nextInquiry?: string | undefined;
+    nextStepId?: string | undefined;
 }
 
 export class ValidationDetailsModel implements IValidationDetailsModel {
@@ -932,6 +936,7 @@ export class ValidationModel implements IValidationModel {
     question?: string | undefined;
     initialAnswer?: string | undefined;
     isCompleted?: boolean;
+    pendingStepId?: string | undefined;
 
     constructor(data?: IValidationModel) {
         if (data) {
@@ -949,6 +954,7 @@ export class ValidationModel implements IValidationModel {
             this.question = _data["question"];
             this.initialAnswer = _data["initialAnswer"];
             this.isCompleted = _data["isCompleted"];
+            this.pendingStepId = _data["pendingStepId"];
         }
     }
 
@@ -966,6 +972,7 @@ export class ValidationModel implements IValidationModel {
         data["question"] = this.question;
         data["initialAnswer"] = this.initialAnswer;
         data["isCompleted"] = this.isCompleted;
+        data["pendingStepId"] = this.pendingStepId;
         return data;
     }
 }
@@ -976,6 +983,7 @@ export interface IValidationModel {
     question?: string | undefined;
     initialAnswer?: string | undefined;
     isCompleted?: boolean;
+    pendingStepId?: string | undefined;
 }
 
 export class ValidationStepModel implements IValidationStepModel {

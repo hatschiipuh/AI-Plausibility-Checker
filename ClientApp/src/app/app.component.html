@@ -105,6 +105,29 @@
     </mat-card>
   }
 
+  @if (pendingFollowUp; as followUp) {
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Open follow-up question</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <p>{{ followUp.inquiry }}</p>
+      </mat-card-content>
+      <mat-card-actions>
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          class="answer-follow-up"
+          [disabled]="isBusy"
+          (click)="answerPendingFollowUp()"
+        >
+          Answer question
+        </button>
+      </mat-card-actions>
+    </mat-card>
+  }
+
   @if (steps.length > 0) {
     <mat-card>
       <mat-card-header>
@@ -115,7 +138,7 @@
           @for (step of steps; track step.id) {
             <mat-list-item>
               <div matListItemTitle>{{ step.inquiry }}</div>
-              <div matListItemLine>Answer: {{ step.userAnswer }}</div>
+              <div matListItemLine>Answer: {{ step.userAnswer ?? '-' }}</div>
               <div matListItemLine>Score: {{ step.score ?? '-' }}</div>
               @if (step.isFinal) {
                 <div matListItemLine>Final step</div>

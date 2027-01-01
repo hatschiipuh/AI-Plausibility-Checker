@@ -11,7 +11,7 @@ public static partial class ValidationMapper
 {
     [MapperIgnoreSource(nameof(Validation.User))]
     [MapperIgnoreSource(nameof(Validation.CreatedAt))]
-    [MapperIgnoreSource(nameof(Validation.Steps))]
+    [MapProperty(nameof(Validation.Steps), nameof(ValidationModel.PendingStepId), Use = nameof(ToPendingStepId))]
     public static partial ValidationModel ToModel(Validation validation);
 
     [MapperIgnoreSource(nameof(Validation.User))]
@@ -33,4 +33,8 @@ public static partial class ValidationMapper
 
     private static List<ValidationStepModel> ToStepModels(ICollection<ValidationStep> steps) =>
         steps.OrderBy(step => step.CreatedAt).Select(ToStepModel).ToList();
+
+    // A step is pending until it is scored.
+    private static Guid? ToPendingStepId(ICollection<ValidationStep> steps) =>
+        steps.FirstOrDefault(step => step.Score is null)?.Id;
 }

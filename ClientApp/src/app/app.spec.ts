@@ -7,6 +7,7 @@ import {
   BusinessServiceClient,
   ValidationModel,
   ValidationDetailsModel,
+  ValidationStepModel,
   SwaggerException,
   ValidateStepResponse,
 } from './api/business-service-client';
@@ -18,11 +19,16 @@ describe('App', () => {
   let createValidation: Mock<BusinessServiceClient['createValidation']>;
   let validateStep: Mock<BusinessServiceClient['validateStep']>;
   let getValidationDetails: Mock<BusinessServiceClient['getValidationDetails']>;
+  let openDialog: Mock;
+
+  const createdValidation = () =>
+    new ValidationModel({ id: 'validation-id', pendingStepId: 'initial-step-id' });
 
   beforeEach(async () => {
     createValidation = vi.fn<BusinessServiceClient['createValidation']>();
     validateStep = vi.fn<BusinessServiceClient['validateStep']>();
     getValidationDetails = vi.fn<BusinessServiceClient['getValidationDetails']>();
+    openDialog = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -46,7 +52,7 @@ describe('App', () => {
             clearError: vi.fn(),
           },
         },
-        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatDialog, useValue: { open: openDialog } },
       ],
     }).compileComponents();
 
@@ -107,7 +113,7 @@ describe('App', () => {
     app.initialAnswer = 'Initial answer';
 
     app.onCreateValidation();
-    createResponse.next(new ValidationModel({ id: 'validation-id' }));
+    createResponse.next(createdValidation());
     fixture.detectChanges();
 
     // A second create request while the triggered scoring step is still pending
@@ -119,7 +125,7 @@ describe('App', () => {
   });
 
   it('retains a failed validation step and allows retry', () => {
-    createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
+    createValidation.mockReturnValue(of(createdValidation()));
     validateStep
       .mockReturnValueOnce(throwError(() => new Error('Scoring unavailable')))
       .mockReturnValue(of(new ValidateStepResponse({ isCompleted: true, score: 0.8 })));
@@ -142,16 +148,125 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(validateStep).toHaveBeenCalledTimes(2);
+    // The initial step is scored by its ID. Its answer is already stored on the server.
+    for (const [validationId, request] of validateStep.mock.calls) {
+      expect(validationId).toBe('validation-id');
+      expect(request?.stepId).toBe('initial-step-id');
+      expect(request?.userAnswer).toBeUndefined();
+    }
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('reports a completed validation without offering a retry', () => {
+  it('reports an incomplete create response without scoring', () => {
     createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    fixture.detectChanges();
+
+    expect(validateStep).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'the server response is incomplete',
+    );
+  });
+
+  it('answers the stored follow-up step by its ID', () => {
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep
+      .mockReturnValueOnce(
+        of(
+          new ValidateStepResponse({
+            isCompleted: false,
+            score: 0.4,
+            nextInquiry: 'Where exactly?',
+            nextStepId: 'follow-up-step-id',
+          }),
+        ),
+      )
+      .mockReturnValue(of(new ValidateStepResponse({ isCompleted: true, score: 0.8 })));
+    getValidationDetails.mockReturnValue(of(new ValidationDetailsModel({ steps: [] })));
+    const dialogClosed = new Subject<{ userAnswer: string } | undefined>();
+    openDialog.mockReturnValue({ afterClosed: () => dialogClosed.asObservable() });
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    fixture.detectChanges();
+
+    expect(openDialog).toHaveBeenCalledTimes(1);
+    expect(openDialog.mock.calls[0][1].data).toEqual({ inquiry: 'Where exactly?' });
+
+    dialogClosed.next({ userAnswer: 'Berlin' });
+    fixture.detectChanges();
+
+    expect(validateStep).toHaveBeenCalledTimes(2);
+    const [validationId, request] = validateStep.mock.calls[1];
+    expect(validationId).toBe('validation-id');
+    expect(request?.stepId).toBe('follow-up-step-id');
+    expect(request?.userAnswer).toBe('Berlin');
+    expect(fixture.nativeElement.querySelector('.answer-follow-up')).toBeNull();
+  });
+
+  it('offers a cancelled follow-up question again', () => {
+    createValidation.mockReturnValue(of(createdValidation()));
     validateStep.mockReturnValue(
-      throwError(
-        () => new SwaggerException('Conflict', 409, 'Validation is already completed.', {}, null),
+      of(
+        new ValidateStepResponse({
+          isCompleted: false,
+          score: 0.4,
+          nextInquiry: 'Where exactly?',
+          nextStepId: 'follow-up-step-id',
+        }),
       ),
     );
+    getValidationDetails.mockReturnValue(
+      of(
+        new ValidationDetailsModel({
+          isCompleted: false,
+          steps: [
+            new ValidationStepModel({
+              id: 'initial-step-id',
+              inquiry: 'Question?',
+              userAnswer: 'Initial answer',
+              score: 0.4,
+            }),
+            new ValidationStepModel({ id: 'follow-up-step-id', inquiry: 'Where exactly?' }),
+          ],
+        }),
+      ),
+    );
+    const dialogClosed = new Subject<{ userAnswer: string } | undefined>();
+    openDialog.mockReturnValue({ afterClosed: () => dialogClosed.asObservable() });
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    // The user closes the dialog without an answer.
+    dialogClosed.next(undefined);
+    fixture.detectChanges();
+
+    expect(validateStep).toHaveBeenCalledTimes(1);
+    expect(openDialog).toHaveBeenCalledTimes(1);
+    const answerButton = fixture.nativeElement.querySelector(
+      '.answer-follow-up',
+    ) as HTMLButtonElement;
+    expect(answerButton.textContent).toContain('Answer question');
+
+    answerButton.click();
+
+    expect(openDialog).toHaveBeenCalledTimes(2);
+    expect(openDialog.mock.lastCall?.[1].data).toEqual({ inquiry: 'Where exactly?' });
+  });
+
+  it('offers to reload the history instead of a retry when the step was already scored', () => {
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep.mockReturnValue(
+      throwError(
+        () => new SwaggerException('Conflict', 409, 'Validation step is already scored.', {}, null),
+      ),
+    );
+    getValidationDetails.mockReturnValue(of(new ValidationDetailsModel({ steps: [] })));
     app.question = 'Question?';
     app.initialAnswer = 'Initial answer';
 
@@ -159,13 +274,23 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'This validation is already completed.',
+      'This step was already scored or the validation is completed.',
     );
-    expect(fixture.nativeElement.querySelector('.request-error button')).toBeNull();
+    const reloadButton = fixture.nativeElement.querySelector(
+      '.request-error button',
+    ) as HTMLButtonElement;
+    expect(reloadButton.textContent).toContain('Reload history');
+
+    reloadButton.click();
+    fixture.detectChanges();
+
+    expect(validateStep).toHaveBeenCalledTimes(1);
+    expect(getValidationDetails).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('allows retrying a failed validation details request', () => {
-    createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
+    createValidation.mockReturnValue(of(createdValidation()));
     validateStep.mockReturnValue(of(new ValidateStepResponse({ isCompleted: true, score: 0.8 })));
     getValidationDetails
       .mockReturnValueOnce(throwError(() => new Error('Details unavailable')))

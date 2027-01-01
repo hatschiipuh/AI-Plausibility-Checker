@@ -7,4 +7,5 @@ public sealed class ValidationModel
     public string Question { get; set; } = string.Empty;
     public string InitialAnswer { get; set; } = string.Empty;
     public bool IsCompleted { get; set; }
+    public Guid? PendingStepId { get; set; }
 }
