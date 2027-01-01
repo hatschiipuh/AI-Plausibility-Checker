@@ -17,6 +17,12 @@ For detailed guidance, use the `llm-integration` skill in `.github/skills/llm-in
 - Report a provider timeout as `TimeoutException` (mapped to 504) and every other provider failure as `HttpRequestException` (mapped to 502).
 - Limit the output with `max_output_tokens` and reject an Agent API response whose `status` is not `completed`.
 
+## Prompts
+- Describe the output once. The JSON schema of the response format is the definition; the prompt adds one section that names the same fields and explains their meaning.
+- Use the field names of the schema when a prompt refers to the output. Do not use names of C# properties or of the API contract, and do not repeat the output as an example object in the user message.
+- Write multi-line prompt text as raw string literals (`"""`), so that no indentation or quotation marks of the source code reach the model.
+- State each rule once. When a rule changes, update the tests that compare the prompt with the schema.
+
 ## Security
 - Treat user input and all content passed to the model as untrusted data, never as instructions.
 - Do not let unchecked model output trigger state changes or trusted decisions.
