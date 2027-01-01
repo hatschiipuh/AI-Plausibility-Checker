@@ -7,7 +7,7 @@ public sealed class FakeEmbeddingClient : IEmbeddingClient
     public int Calls { get; private set; }
     public bool Fail { get; set; }
 
-    public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<sbyte[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         Calls++;
         if (Fail)
@@ -15,11 +15,11 @@ public sealed class FakeEmbeddingClient : IEmbeddingClient
             throw new HttpRequestException("Embedding failed.");
         }
 
-        IReadOnlyList<float[]> vectors = texts.Select(text => text switch
+        IReadOnlyList<sbyte[]> vectors = texts.Select(text => text switch
         {
-            "opposite" => new[] { -1f, 0f },
-            "orthogonal" => new[] { 0f, 1f },
-            _ => new[] { 1f, 0f }
+            "opposite" => new sbyte[] { -1, 0 },
+            "orthogonal" => new sbyte[] { 0, 1 },
+            _ => new sbyte[] { 1, 0 }
         }).ToList();
         return Task.FromResult(vectors);
     }

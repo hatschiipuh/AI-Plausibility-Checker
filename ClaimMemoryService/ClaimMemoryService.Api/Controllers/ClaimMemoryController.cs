@@ -50,13 +50,6 @@ public sealed class ClaimMemoryController(IClaimMemoryManager manager) : Control
             ? ExecuteAsync(() => manager.RefuteByValidationAsync(userId, request.ValidationId, cancellationToken))
             : Task.FromResult<IActionResult>(Unauthorized());
 
-    [HttpDelete("Claims/DeleteByValidation")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public Task<IActionResult> DeleteByValidationAsync([FromQuery] Guid validationId, CancellationToken cancellationToken) =>
-        TryGetCurrentUserId(out var userId)
-            ? ExecuteAsync(() => manager.DeleteByValidationAsync(userId, validationId, cancellationToken))
-            : Task.FromResult<IActionResult>(Unauthorized());
-
     [HttpDelete("Claims/DeleteAllForUser")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public Task<IActionResult> DeleteAllForUserAsync(CancellationToken cancellationToken) =>

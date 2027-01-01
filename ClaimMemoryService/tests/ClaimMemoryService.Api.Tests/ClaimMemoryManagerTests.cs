@@ -62,6 +62,55 @@ public sealed class ClaimMemoryManagerTests
     }
 
     [Fact]
+    public async Task StoresOneByteForEachDimensionOfAnEmbedding()
+    {
+        await using var store = await TestStore.CreateAsync();
+
+        await store.Manager.CreateAsync(
+            Guid.NewGuid(), new CreateRequest { Claims = [ClaimWithText("opposite")] }, CancellationToken.None);
+
+        // The vector (-1, 0) as int8: two bytes, not the eight bytes of two float values.
+        Assert.Equal(new byte[] { 255, 0 }, (await store.Db.Claims.SingleAsync()).Embedding);
+    }
+
+    [Fact]
+    public async Task SearchSkipsAnEmbeddingInTheFormerFloatFormat()
+    {
+        var logger = new ListLogger<ClaimMemoryManager>();
+        await using var store = await TestStore.CreateAsync(logger);
+        var user = Guid.NewGuid();
+        var id = Assert.Single((await store.Manager.CreateAsync(
+            user, new CreateRequest { Claims = [ClaimWithText("right")] }, CancellationToken.None)).Ids);
+        var claim = await store.Db.Claims.SingleAsync();
+        claim.Embedding = [.. BitConverter.GetBytes(1f), .. BitConverter.GetBytes(0f)];
+        await store.Db.SaveChangesAsync();
+
+        var response = await store.Manager.SearchAsync(
+            user, new SearchRequest { Texts = ["right"] }, CancellationToken.None);
+
+        Assert.Empty(Assert.Single(response.Results).Candidates);
+        Assert.Equal($"Skipping claim {id} with an invalid embedding.", Assert.Single(logger.Messages));
+    }
+
+    [Fact]
+    public async Task DeleteAllForUserRemovesTheClaimsOfThatUserWithoutLoadingThem()
+    {
+        await using var store = await TestStore.CreateAsync();
+        var user = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        await store.Manager.CreateAsync(
+            user, new CreateRequest { Claims = [ClaimWithText("first"), ClaimWithText("second")] }, CancellationToken.None);
+        var otherId = Assert.Single((await store.Manager.CreateAsync(
+            other, new CreateRequest { Claims = [ClaimWithText("other")] }, CancellationToken.None)).Ids);
+        store.Db.ChangeTracker.Clear();
+
+        await store.Manager.DeleteAllForUserAsync(user, CancellationToken.None);
+
+        Assert.Empty(store.Db.ChangeTracker.Entries());
+        Assert.Equal(otherId, (await store.Db.Claims.AsNoTracking().SingleAsync()).Id);
+    }
+
+    [Fact]
     public async Task ClaimsCannotBeChangedOrDeletedByAnotherUser()
     {
         await using var store = await TestStore.CreateAsync();
@@ -114,6 +163,107 @@ public sealed class ClaimMemoryManagerTests
         var search = await store.Manager.SearchAsync(
             user, new SearchRequest { Texts = ["new"] }, CancellationToken.None);
         Assert.Equal(response.Id, Assert.Single(Assert.Single(search.Results).Candidates).Id);
+    }
+
+    [Fact]
+    public async Task SupersedeWithAnEarlierStartStoresAClaimOfItsOwn()
+    {
+        var logger = new ListLogger<ClaimMemoryManager>();
+        await using var store = await TestStore.CreateAsync(logger);
+        var user = Guid.NewGuid();
+        var existing = ClaimWithText("existing");
+        existing.ValidFrom = new DateOnly(2020, 1, 1);
+        var existingId = Assert.Single((await store.Manager.CreateAsync(
+            user, new CreateRequest { Claims = [existing] }, CancellationToken.None)).Ids);
+        var earlier = ClaimWithText("earlier");
+        earlier.ValidFrom = new DateOnly(2015, 1, 1);
+
+        var response = await store.Manager.SupersedeAsync(
+            user, new SupersedeRequest { ExistingClaimId = existingId, Claim = earlier }, CancellationToken.None);
+
+        store.Db.ChangeTracker.Clear();
+        var claims = await store.Db.Claims.AsNoTracking().ToListAsync();
+        var stored = claims.Single(claim => claim.Id == response.Id);
+        var untouched = claims.Single(claim => claim.Id == existingId);
+        Assert.Equal(ClaimStatus.Active, stored.Status);
+        Assert.Equal(new DateOnly(2015, 1, 1), stored.ValidFrom);
+        Assert.Null(stored.SupersedesClaimId);
+        Assert.Null(stored.PreviousValidTo);
+        Assert.Equal(ClaimStatus.Active, untouched.Status);
+        Assert.Null(untouched.ValidTo);
+        Assert.Equal(
+            $"Storing claim {response.Id} without superseding claim {existingId}: StartsBeforeExistingClaim.",
+            Assert.Single(logger.Messages));
+    }
+
+    [Fact]
+    public async Task RefutingAClaimOfItsOwnLeavesTheExistingClaimUnchanged()
+    {
+        await using var store = await TestStore.CreateAsync();
+        var user = Guid.NewGuid();
+        var refutedValidation = Guid.NewGuid();
+        var existing = ClaimWithText("existing");
+        existing.ValidFrom = new DateOnly(2020, 1, 1);
+        existing.ValidTo = new DateOnly(2024, 12, 31);
+        var existingId = Assert.Single((await store.Manager.CreateAsync(
+            user, new CreateRequest { Claims = [existing] }, CancellationToken.None)).Ids);
+        var earlier = ClaimWithText("earlier");
+        earlier.ValidFrom = new DateOnly(2015, 1, 1);
+        earlier.CreatedInValidationId = refutedValidation;
+        var earlierId = (await store.Manager.SupersedeAsync(
+            user, new SupersedeRequest { ExistingClaimId = existingId, Claim = earlier }, CancellationToken.None)).Id;
+
+        await store.Manager.RefuteByValidationAsync(user, refutedValidation, CancellationToken.None);
+
+        store.Db.ChangeTracker.Clear();
+        var claims = await store.Db.Claims.AsNoTracking().ToListAsync();
+        Assert.Equal(ClaimStatus.Refuted, claims.Single(claim => claim.Id == earlierId).Status);
+        Assert.Equal(ClaimStatus.Active, claims.Single(claim => claim.Id == existingId).Status);
+        Assert.Equal(new DateOnly(2024, 12, 31), claims.Single(claim => claim.Id == existingId).ValidTo);
+    }
+
+    [Fact]
+    public async Task SupersedeWithALaterStartEndsTheExistingClaimAndRefuteRestoresIt()
+    {
+        await using var store = await TestStore.CreateAsync();
+        var user = Guid.NewGuid();
+        var refutedValidation = Guid.NewGuid();
+        var existing = ClaimWithText("existing");
+        existing.ValidFrom = new DateOnly(2020, 1, 1);
+        var existingId = Assert.Single((await store.Manager.CreateAsync(
+            user, new CreateRequest { Claims = [existing] }, CancellationToken.None)).Ids);
+        var later = ClaimWithText("later");
+        later.ValidFrom = new DateOnly(2023, 1, 1);
+        later.CreatedInValidationId = refutedValidation;
+
+        await store.Manager.SupersedeAsync(
+            user, new SupersedeRequest { ExistingClaimId = existingId, Claim = later }, CancellationToken.None);
+        var ended = (await store.Db.Claims.AsNoTracking().SingleAsync(claim => claim.Id == existingId)).ValidTo;
+        await store.Manager.RefuteByValidationAsync(user, refutedValidation, CancellationToken.None);
+
+        store.Db.ChangeTracker.Clear();
+        var restored = await store.Db.Claims.AsNoTracking().SingleAsync(claim => claim.Id == existingId);
+        Assert.Equal(new DateOnly(2022, 12, 31), ended);
+        Assert.Equal(ClaimStatus.Active, restored.Status);
+        Assert.Null(restored.ValidTo);
+    }
+
+    [Fact]
+    public async Task SupersedeRejectsTheEarliestPossibleStartDate()
+    {
+        await using var store = await TestStore.CreateAsync();
+        var user = Guid.NewGuid();
+        var existingId = Assert.Single((await store.Manager.CreateAsync(
+            user, new CreateRequest { Claims = [ClaimWithText("existing")] }, CancellationToken.None)).Ids);
+        var calls = store.Embeddings.Calls;
+        var claim = ClaimWithText("new");
+        claim.ValidFrom = DateOnly.MinValue;
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.Manager.SupersedeAsync(
+            user, new SupersedeRequest { ExistingClaimId = existingId, Claim = claim }, CancellationToken.None));
+
+        Assert.Equal(calls, store.Embeddings.Calls);
+        Assert.Equal(1, await store.Db.Claims.CountAsync());
     }
 
     [Fact]

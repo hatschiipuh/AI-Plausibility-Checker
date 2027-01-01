@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using ClaimMemoryService.Api.Clients;
 using ClaimMemoryService.Api.Contracts;
 using ClaimMemoryService.Api.Extensions;
@@ -40,7 +40,7 @@ public sealed class ClaimMemoryManager(
                 && claim.EmbeddingModel == model)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var candidates = new List<(Claim Claim, float[] Vector)>();
+        var candidates = new List<(Claim Claim, sbyte[] Vector)>();
         foreach (var claim in claims)
         {
             if (!TryConvertToVector(claim.Embedding, out var vector))
@@ -116,28 +116,38 @@ public sealed class ClaimMemoryManager(
             throw new ClaimConflictException("The existing claim is not active.");
         }
 
-        if (request.Claim.ValidFrom is { } start
-            && (start == DateOnly.MinValue || previous.ValidFrom is { } previousStart && start < previousStart))
+        if (request.Claim.ValidFrom == DateOnly.MinValue)
         {
             throw new ArgumentException("The superseding claim has an invalid start date.", nameof(request));
         }
 
         var embeddings = await GetEmbeddingsAsync([request.Claim.Text], cancellationToken).ConfigureAwait(false);
         var claim = CreateClaim(userId, request.Claim, embeddings[0], DateTime.UtcNow);
-        claim.SupersedesClaimId = previous.Id;
-        claim.PreviousStatus = previous.Status;
-        claim.PreviousValidTo = previous.ValidTo;
 
-        if (claim.ValidFrom is null || claim.ValidFrom == previous.ValidFrom)
+        if (claim.ValidFrom is { } start && previous.ValidFrom is { } previousStart && start < previousStart)
         {
-            previous.Status = ClaimStatus.Superseded;
+            // A claim that starts before the existing one describes an earlier period and cannot end it.
+            // It is stored as a claim of its own, so that the statement is not lost.
+            logger.LogInformation(
+                "Storing claim {ClaimId} without superseding claim {ExistingClaimId}: StartsBeforeExistingClaim.",
+                claim.Id, previous.Id);
         }
         else
         {
-            var end = claim.ValidFrom.Value.AddDays(-1);
-            if (previous.ValidTo is null || previous.ValidTo > end)
+            claim.SupersedesClaimId = previous.Id;
+            claim.PreviousValidTo = previous.ValidTo;
+
+            if (claim.ValidFrom is null || claim.ValidFrom == previous.ValidFrom)
             {
-                previous.ValidTo = end;
+                previous.Status = ClaimStatus.Superseded;
+            }
+            else
+            {
+                var end = claim.ValidFrom.Value.AddDays(-1);
+                if (previous.ValidTo is null || previous.ValidTo > end)
+                {
+                    previous.ValidTo = end;
+                }
             }
         }
 
@@ -198,24 +208,13 @@ public sealed class ClaimMemoryManager(
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task DeleteByValidationAsync(Guid userId, Guid validationId, CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfEmpty(userId);
-        ArgumentException.ThrowIfEmpty(validationId);
-        var claims = await dbContext.Claims
-            .Where(claim => claim.UserId == userId && claim.CreatedInValidationId == validationId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        dbContext.Claims.RemoveRange(claims);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-    }
-
     public async Task DeleteAllForUserAsync(Guid userId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfEmpty(userId);
-        var claims = await dbContext.Claims.Where(claim => claim.UserId == userId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        dbContext.Claims.RemoveRange(claims);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        // A single DELETE statement. The claims and their embeddings are not loaded.
+        await dbContext.Claims.Where(claim => claim.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ReembedResponse> ReembedAsync(CancellationToken cancellationToken)
@@ -239,7 +238,7 @@ public sealed class ClaimMemoryManager(
 
     private void RestoreSupersededClaim(Claim claim, List<Claim> claims)
     {
-        if (claim.SupersedesClaimId is not { } previousId || claim.PreviousStatus is not { } previousStatus)
+        if (claim.SupersedesClaimId is not { } previousId)
         {
             return;
         }
@@ -265,9 +264,10 @@ public sealed class ClaimMemoryManager(
             return;
         }
 
+        // Only an active claim can be superseded, so a restored claim is active again.
         if (successors.Count == 0)
         {
-            previous.Status = previousStatus;
+            previous.Status = ClaimStatus.Active;
             previous.ValidTo = claim.PreviousValidTo;
             return;
         }
@@ -286,10 +286,9 @@ public sealed class ClaimMemoryManager(
         }
 
         var end = successorStart.AddDays(-1);
-        previous.Status = previousStatus;
+        previous.Status = ClaimStatus.Active;
         previous.ValidTo = claim.PreviousValidTo is { } previousEnd && previousEnd < end ? previousEnd : end;
         successor.SupersedesClaimId = previous.Id;
-        successor.PreviousStatus = previousStatus;
         successor.PreviousValidTo = claim.PreviousValidTo;
     }
 
@@ -305,14 +304,13 @@ public sealed class ClaimMemoryManager(
             ?? throw new KeyNotFoundException("Claim not found.");
     }
 
-    private async Task<IReadOnlyList<float[]>> GetEmbeddingsAsync(
+    private async Task<IReadOnlyList<sbyte[]>> GetEmbeddingsAsync(
         IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         var vectors = await embeddingClient.EmbedAsync(texts, cancellationToken).ConfigureAwait(false);
         var dimension = embeddingSettings.Value.Dimensions[embeddingSettings.Value.Model];
         if (vectors is null || vectors.Count != texts.Count
-            || vectors.Any(vector => vector is null || vector.Length != dimension
-                || vector.Any(value => !float.IsFinite(value)) || vector.All(value => value == 0)))
+            || vectors.Any(vector => vector is null || vector.Length != dimension || vector.All(value => value == 0)))
         {
             throw new HttpRequestException("The embeddings response is invalid.");
         }
@@ -320,7 +318,7 @@ public sealed class ClaimMemoryManager(
         return vectors;
     }
 
-    private Claim CreateClaim(Guid userId, ClaimModel model, float[] vector, DateTime now)
+    private Claim CreateClaim(Guid userId, ClaimModel model, sbyte[] vector, DateTime now)
     {
         var claim = ClaimMapper.ToClaim(model);
         claim.Id = Guid.NewGuid();
@@ -345,47 +343,34 @@ public sealed class ClaimMemoryManager(
         }
     }
 
-    private static byte[] ConvertToBytes(float[] vector)
-    {
-        var bytes = new byte[vector.Length * sizeof(float)];
-        for (var index = 0; index < vector.Length; index++)
-        {
-            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(index * sizeof(float), sizeof(float)), vector[index]);
-        }
+    // The embedding model returns int8 values. They are stored as they are, one byte per dimension.
+    private static byte[] ConvertToBytes(sbyte[] vector) => MemoryMarshal.AsBytes(vector.AsSpan()).ToArray();
 
-        return bytes;
-    }
-
-    private bool TryConvertToVector(byte[] bytes, out float[] vector)
+    private bool TryConvertToVector(byte[] bytes, out sbyte[] vector)
     {
         var dimension = embeddingSettings.Value.Dimensions[embeddingSettings.Value.Model];
         vector = [];
-        if (bytes is null || bytes.Length != dimension * sizeof(float))
+        if (bytes is null || bytes.Length != dimension)
         {
             return false;
         }
 
-        vector = new float[dimension];
-        for (var index = 0; index < vector.Length; index++)
-        {
-            vector[index] = BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(index * sizeof(float), sizeof(float)));
-        }
-
-        return vector.All(float.IsFinite) && vector.Any(value => value != 0);
+        vector = MemoryMarshal.Cast<byte, sbyte>(bytes).ToArray();
+        return vector.Any(value => value != 0);
     }
 
-    private static double CosineSimilarity(float[] left, float[] right)
+    private static double CosineSimilarity(sbyte[] left, sbyte[] right)
     {
-        double product = 0;
-        double leftLength = 0;
-        double rightLength = 0;
+        long product = 0;
+        long leftLength = 0;
+        long rightLength = 0;
         for (var index = 0; index < left.Length; index++)
         {
-            product += (double)left[index] * right[index];
-            leftLength += (double)left[index] * left[index];
-            rightLength += (double)right[index] * right[index];
+            product += left[index] * right[index];
+            leftLength += left[index] * left[index];
+            rightLength += right[index] * right[index];
         }
 
-        return Math.Clamp(product / Math.Sqrt(leftLength * rightLength), -1, 1);
+        return Math.Clamp(product / Math.Sqrt((double)leftLength * rightLength), -1, 1);
     }
 }

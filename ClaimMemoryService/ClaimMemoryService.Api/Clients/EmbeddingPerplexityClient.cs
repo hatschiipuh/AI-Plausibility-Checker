@@ -10,7 +10,7 @@ public sealed class EmbeddingPerplexityClient(
     HttpClient httpClient,
     IOptions<EmbeddingSettings> embeddingSettings) : IEmbeddingClient
 {
-    public async Task<IReadOnlyList<float[]>> EmbedAsync(
+    public async Task<IReadOnlyList<sbyte[]>> EmbedAsync(
         IReadOnlyList<string> texts,
         CancellationToken cancellationToken)
     {

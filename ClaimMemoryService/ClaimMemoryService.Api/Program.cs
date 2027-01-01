@@ -43,6 +43,10 @@ builder.Services.AddOptions<PerplexitySettings>()
 builder.Services.AddOptions<EmbeddingSettings>()
     .Bind(builder.Configuration.GetSection("Embedding"))
     .ValidateDataAnnotations()
+    // Claims are embedded as "document" both when they are stored and when they are searched.
+    // A search compares a claim with stored claims, so both sides are statements of the same kind;
+    // the Embeddings API reserves "query" for text that a user types to search. Another input type
+    // would compare vectors of different roles with the stored ones, so the service refuses to start.
     .Validate(settings => settings.InputType == "document"
         && settings.Dimensions.TryGetValue(settings.Model, out var dimensions) && dimensions > 0,
         "A document input type and a positive dimension for the configured model are required.")

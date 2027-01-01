@@ -18,5 +18,4 @@ public sealed class Claim
     public string EmbeddingModel { get; set; } = string.Empty;
     public Guid? SupersedesClaimId { get; set; }
     public DateOnly? PreviousValidTo { get; set; }
-    public ClaimStatus? PreviousStatus { get; set; }
 }

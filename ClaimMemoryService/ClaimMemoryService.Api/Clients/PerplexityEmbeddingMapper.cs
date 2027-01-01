@@ -1,8 +1,10 @@
+using System.Runtime.InteropServices;
+
 namespace ClaimMemoryService.Api.Clients;
 
 public static class PerplexityEmbeddingMapper
 {
-    public static IReadOnlyList<float[]> Map(
+    public static IReadOnlyList<sbyte[]> Map(
         PerplexityEmbeddingResponse? response,
         string model,
         int dimensions,
@@ -13,7 +15,7 @@ public static class PerplexityEmbeddingMapper
             throw new HttpRequestException("The embeddings response is invalid.");
         }
 
-        var vectors = new float[expectedCount][];
+        var vectors = new sbyte[expectedCount][];
         foreach (var item in response.Data)
         {
             if (item?.Index is not int index || index < 0 || index >= expectedCount
@@ -37,7 +39,8 @@ public static class PerplexityEmbeddingMapper
                 throw new HttpRequestException("The embeddings response has an invalid dimension.");
             }
 
-            var vector = Array.ConvertAll(bytes, value => (float)unchecked((sbyte)value));
+            // Each byte is one signed value (int8).
+            var vector = MemoryMarshal.Cast<byte, sbyte>(bytes).ToArray();
             if (vector.All(value => value == 0))
             {
                 throw new HttpRequestException("The embeddings response contains a zero vector.");
