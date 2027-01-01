@@ -9,6 +9,9 @@ public sealed class ValidationStep
     public Guid ValidationId { get; set; }
     public Validation Validation { get; set; } = null!;
 
+    // Position of the step within its validation, starting at 1 for the initial step.
+    public int Sequence { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public string Inquiry { get; set; } = string.Empty;
 

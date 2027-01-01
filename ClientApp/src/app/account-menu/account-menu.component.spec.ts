@@ -18,7 +18,11 @@ describe('AccountMenuComponent', () => {
   };
   let dialogOpen: Mock<MatDialog['open']>;
 
-  const user = new UserModel({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' });
+  const user = new UserModel({
+    id: 'user-id',
+    email: 'user@example.com',
+    displayName: 'Test User',
+  });
 
   beforeEach(async () => {
     authService = {
@@ -62,7 +66,10 @@ describe('AccountMenuComponent', () => {
   });
 
   it('deletes the account when the confirmation dialog is confirmed', () => {
-    dialogOpen.mockReturnValue({ afterClosed: () => of(true) } as unknown as MatDialogRef<unknown, boolean>);
+    dialogOpen.mockReturnValue({ afterClosed: () => of(true) } as unknown as MatDialogRef<
+      unknown,
+      boolean
+    >);
 
     component.onDeleteAccount();
 
@@ -71,7 +78,10 @@ describe('AccountMenuComponent', () => {
   });
 
   it('does not delete the account when the confirmation dialog is cancelled', () => {
-    dialogOpen.mockReturnValue({ afterClosed: () => of(false) } as unknown as MatDialogRef<unknown, boolean>);
+    dialogOpen.mockReturnValue({ afterClosed: () => of(false) } as unknown as MatDialogRef<
+      unknown,
+      boolean
+    >);
 
     component.onDeleteAccount();
 

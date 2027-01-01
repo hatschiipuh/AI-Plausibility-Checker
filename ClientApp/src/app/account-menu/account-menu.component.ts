@@ -62,7 +62,7 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
       opacity: 0.7;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountMenuComponent {
   protected readonly authService = inject(AuthService);
@@ -85,8 +85,8 @@ export class AccountMenuComponent {
         message:
           'Do you really want to delete your account? All your validations will be permanently removed.',
         confirmLabel: 'Delete account',
-        cancelLabel: 'Cancel'
-      }
+        cancelLabel: 'Cancel',
+      },
     });
 
     dialogRef.afterClosed().subscribe((confirmed) => {

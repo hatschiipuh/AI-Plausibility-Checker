@@ -11,6 +11,8 @@ namespace BusinessService.Api.Managers;
 
 public sealed class BusinessServiceManager : IBusinessServiceManager
 {
+    private const int InitialStepSequence = 1;
+
     private readonly BusinessDbContext dbContext;
     private readonly IValidationScoringServiceClient validationScoringServiceClient;
     private readonly ClaimMemoryManager claimMemoryManager;
@@ -68,6 +70,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = InitialStepSequence,
             CreatedAt = validation.CreatedAt,
             Inquiry = validation.Question,
             UserAnswer = validation.InitialAnswer
@@ -167,7 +170,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         // The scored steps and the pending step form the conversation. Its first step is the initial answer.
         var inquiries = validation.Steps
             .Where(existingStep => existingStep.Score is not null || existingStep.Id == step.Id)
-            .OrderBy(existingStep => existingStep.CreatedAt)
+            .OrderBy(existingStep => existingStep.Sequence)
             .Skip(1)
             .Select(existingStep => new VSInquiryModel
             {
@@ -209,7 +212,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         };
 
         var aiResponse = await validationScoringServiceClient.ScoreStepAsync(aiRequest, cancellationToken).ConfigureAwait(false);
-        var nextStep = aiResponse.IsFinal ? null : CreatePendingStep(validation.Id, aiResponse.NextInquiry);
+        var nextStep = aiResponse.IsFinal ? null : CreatePendingStep(validation.Id, step.Sequence + 1, aiResponse.NextInquiry);
 
         step.UserAnswer = userAnswer;
         step.Score = aiResponse.Score;
@@ -265,7 +268,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
     }
 
     // Without a stored follow-up inquiry an unfinished validation could never be continued.
-    private static ValidationStep CreatePendingStep(Guid validationId, string? inquiry)
+    private static ValidationStep CreatePendingStep(Guid validationId, int sequence, string? inquiry)
     {
         if (string.IsNullOrWhiteSpace(inquiry) || inquiry.Length > ValidationInputLimits.MaximumInquiryCharacters)
         {
@@ -276,6 +279,7 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         {
             Id = Guid.NewGuid(),
             ValidationId = validationId,
+            Sequence = sequence,
             CreatedAt = DateTime.UtcNow,
             Inquiry = inquiry.Trim()
         };

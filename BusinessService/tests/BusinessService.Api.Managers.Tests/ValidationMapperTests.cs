@@ -6,12 +6,13 @@ namespace BusinessService.Api.Managers.Tests;
 public sealed class ValidationMapperTests
 {
     [Fact]
-    public void ToDetailsModel_OrdersStepsByCreationTime()
+    public void ToDetailsModel_OrdersStepsBySequence()
     {
         var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var validation = new Validation { Id = Guid.NewGuid(), Question = "Question?", CreatedAt = start };
-        validation.Steps.Add(new ValidationStep { Id = Guid.NewGuid(), Inquiry = "second", CreatedAt = start.AddMinutes(2) });
-        validation.Steps.Add(new ValidationStep { Id = Guid.NewGuid(), Inquiry = "first", CreatedAt = start.AddMinutes(1) });
+        // The timestamps contradict the sequence to show that only the sequence decides the order.
+        validation.Steps.Add(new ValidationStep { Id = Guid.NewGuid(), Inquiry = "second", Sequence = 2, CreatedAt = start.AddMinutes(1) });
+        validation.Steps.Add(new ValidationStep { Id = Guid.NewGuid(), Inquiry = "first", Sequence = 1, CreatedAt = start.AddMinutes(2) });
 
         var model = ValidationMapper.ToDetailsModel(validation);
 

@@ -95,6 +95,9 @@ namespace BusinessService.Infrastructure.Migrations
                     b.Property<double?>("Score")
                         .HasColumnType("REAL");
 
+                    b.Property<int>("Sequence")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("UserAnswer")
                         .HasColumnType("TEXT");
 
@@ -103,7 +106,8 @@ namespace BusinessService.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ValidationId");
+                    b.HasIndex("ValidationId", "Sequence")
+                        .IsUnique();
 
                     b.ToTable("ValidationSteps");
                 });

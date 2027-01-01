@@ -5,7 +5,7 @@ import {
   LoginRequest,
   RegisterRequest,
   SwaggerException,
-  UserModel
+  UserModel,
 } from './api/business-service-client';
 
 const accessTokenStorageKey = 'accessToken';
@@ -41,7 +41,7 @@ export class AuthService {
       error: () => {
         localStorage.removeItem(accessTokenStorageKey);
         this.currentUserSignal.set(undefined);
-      }
+      },
     });
   }
 
@@ -58,7 +58,7 @@ export class AuthService {
       error: (error: unknown) => {
         this.handleAuthError(error, 'Registration failed.');
         this.isLoadingSignal.set(false);
-      }
+      },
     });
   }
 
@@ -75,7 +75,7 @@ export class AuthService {
       error: (error: unknown) => {
         this.handleAuthError(error, 'Login failed.');
         this.isLoadingSignal.set(false);
-      }
+      },
     });
   }
 
@@ -99,7 +99,7 @@ export class AuthService {
       error: (error: unknown) => {
         this.handleAuthError(error, 'Account deletion failed.');
         this.isLoadingSignal.set(false);
-      }
+      },
     });
   }
 
@@ -119,7 +119,9 @@ export class AuthService {
   }
 
   private handleAuthError(error: unknown, fallback: string): void {
-    this.errorMessageSignal.set(this.getServerMessage(error) ?? this.getFallbackMessage(error, fallback));
+    this.errorMessageSignal.set(
+      this.getServerMessage(error) ?? this.getFallbackMessage(error, fallback),
+    );
   }
 
   private getFallbackMessage(error: unknown, fallback: string): string {
