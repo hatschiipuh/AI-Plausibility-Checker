@@ -31,7 +31,11 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
             ? string.Empty
             : await request.Content.ReadAsStringAsync(cancellationToken);
         var recorded = new RecordedRequest(
-            request.Method, request.RequestUri!.AbsolutePath, body, request.Headers.Authorization?.ToString());
+            request.Method,
+            request.RequestUri!.AbsolutePath,
+            body,
+            request.Headers.Authorization?.ToString(),
+            request.Headers.TryGetValues("X-Api-Key", out var apiKeys) ? string.Join(",", apiKeys) : null);
         requests.Enqueue(recorded);
         if (NeverResponds)
         {

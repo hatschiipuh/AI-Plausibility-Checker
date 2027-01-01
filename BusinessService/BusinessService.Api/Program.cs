@@ -6,6 +6,7 @@ using BusinessService.Api.Security;
 using BusinessService.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
@@ -86,9 +87,16 @@ var validationScoringBaseUrl =
     builder.Configuration["ValidationScoringService:BaseUrl"]
     ?? throw new InvalidOperationException("Missing config: ValidationScoringService:BaseUrl");
 
-builder.Services.AddHttpClient("ValidationScoringService", client =>
+builder.Services.AddOptions<ValidationScoringServiceSettings>()
+    .Bind(builder.Configuration.GetSection("ValidationScoringService"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient("ValidationScoringService", (services, client) =>
 {
+    var settings = services.GetRequiredService<IOptions<ValidationScoringServiceSettings>>().Value;
     client.BaseAddress = new Uri(validationScoringBaseUrl);
+    client.DefaultRequestHeaders.Add(ValidationScoringServiceSettings.ApiKeyHeaderName, settings.ApiKey);
 });
 
 builder.Services.AddScoped<IValidationScoringServiceClient>(sp =>

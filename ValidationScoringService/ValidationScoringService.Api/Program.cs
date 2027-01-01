@@ -1,7 +1,10 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 using ValidationScoringService.Api.Llm;
 using ValidationScoringService.Api.Managers;
+using ValidationScoringService.Api.Security;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,9 +12,33 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition(ServiceApiKeyAuthenticationHandler.SchemeName, new OpenApiSecurityScheme
+    {
+        Name = ServiceApiKeyAuthenticationHandler.HeaderName,
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference(ServiceApiKeyAuthenticationHandler.SchemeName, document, null)] = []
+    });
+});
 
 builder.Services.AddScoped<IValidationScoringManager, ValidationScoringManager>();
+
+// Every call costs a request to the LLM provider, so only a caller that knows the key is served.
+builder.Services
+    .AddOptions<ServiceAuthSettings>()
+    .Bind(builder.Configuration.GetSection("ServiceAuth"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services
+    .AddAuthentication(ServiceApiKeyAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, ServiceApiKeyAuthenticationHandler>(
+        ServiceApiKeyAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization();
 
 builder.Services
     .AddOptions<PerplexitySettings>()
@@ -54,6 +81,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseHttpsRedirection();
 
 app.MapControllers();
