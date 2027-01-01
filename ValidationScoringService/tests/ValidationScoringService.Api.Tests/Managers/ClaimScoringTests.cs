@@ -80,10 +80,9 @@ public sealed class ClaimScoringTests
 
         var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", 4_000, prompt);
 
-        Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTRULES, mapped.Instructions);
-        Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTSHAPEWITHPAIRJUDGMENTS, mapped.Instructions);
+        Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUT, mapped.Instructions);
+        Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTPAIRJUDGMENTS, mapped.Instructions);
         Assert.Contains(LLMValidationPerplexitySonarPrompt.PAIRJUDGMENTRULES, mapped.Instructions);
-        Assert.DoesNotContain(LLMValidationPerplexitySonarPrompt.OUTPUTSHAPE, mapped.Instructions);
         Assert.All(LLMValidationPerplexitySonarPrompt.HINTS, hint => Assert.Contains(hint, mapped.Instructions));
         Assert.Contains("pairJudgments", mapped.ResponseFormat!.JsonSchema!.Schema.GetRawText());
     }

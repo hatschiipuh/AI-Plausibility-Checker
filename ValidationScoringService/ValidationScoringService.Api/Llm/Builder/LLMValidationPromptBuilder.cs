@@ -11,10 +11,6 @@ public sealed class LLMValidationPromptBuilder
 
         var prompt = new LLMValidationPrompt()
         {
-            OutputDefinition = new LLMValidationOutputDefinition
-            {
-                PairJudgments = request.NewClaims.Count == 0 ? null : []
-            },
             Input = new LLMValidationPromptInput()
             {
                 Question = request.Question,

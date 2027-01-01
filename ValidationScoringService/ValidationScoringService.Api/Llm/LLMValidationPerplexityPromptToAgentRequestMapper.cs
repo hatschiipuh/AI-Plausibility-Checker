@@ -1,4 +1,3 @@
-
 using System.Text.Json;
 using ValidationScoringService.Api.Llm.Model;
 
@@ -18,10 +17,12 @@ public static class LLMValidationPerplexityPromptToAgentRequestMapper
         var sections = new List<string>
         {
             LLMValidationPerplexitySonarPrompt.SYSTEMTASK,
-            LLMValidationPerplexitySonarPrompt.OUTPUTRULES,
+            LLMValidationPerplexitySonarPrompt.QUESTIONBUDGET,
             hasClaims
-                ? LLMValidationPerplexitySonarPrompt.OUTPUTSHAPEWITHPAIRJUDGMENTS
-                : LLMValidationPerplexitySonarPrompt.OUTPUTSHAPE
+                ? LLMValidationPerplexitySonarPrompt.OUTPUT
+                    + Environment.NewLine
+                    + LLMValidationPerplexitySonarPrompt.OUTPUTPAIRJUDGMENTS
+                : LLMValidationPerplexitySonarPrompt.OUTPUT
         };
         if (hasClaims)
         {
