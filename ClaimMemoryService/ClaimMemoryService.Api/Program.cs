@@ -75,7 +75,13 @@ builder.Services.AddHttpClient<IEmbeddingClient, EmbeddingPerplexityClient>((ser
     var settings = services.GetRequiredService<IOptions<PerplexitySettings>>().Value;
     client.BaseAddress = new Uri(settings.BaseUrl);
     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
-});
+
+    // The resilience pipeline below limits the duration of a call.
+    client.Timeout = Timeout.InfiniteTimeSpan;
+})
+    // Defaults: 10 seconds per attempt, 30 seconds in total, and three retries with exponential
+    // backoff after a timeout, a network error, or the status 408, 429, or 5xx.
+    .AddStandardResilienceHandler();
 builder.Services.AddScoped<IClaimMemoryManager, ClaimMemoryManager>();
 
 var app = builder.Build();

@@ -32,6 +32,34 @@ public sealed class ClaimMemoryControllerTests
     }
 
     [Fact]
+    public async Task EmbeddingTimeoutReturns504()
+    {
+        var manager = new Mock<IClaimMemoryManager>();
+        manager.Setup(m => m.SearchAsync(It.IsAny<Guid>(), It.IsAny<SearchRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("The embeddings request timed out."));
+        var controller = CreateController(manager.Object);
+
+        var result = await controller.SearchAsync(new SearchRequest(), CancellationToken.None);
+
+        var status = Assert.IsType<StatusCodeResult>(result.Result);
+        Assert.Equal(StatusCodes.Status504GatewayTimeout, status.StatusCode);
+    }
+
+    [Fact]
+    public async Task BadRequestMessageOmitsTheParameterName()
+    {
+        var manager = new Mock<IClaimMemoryManager>();
+        manager.Setup(m => m.SearchAsync(It.IsAny<Guid>(), It.IsAny<SearchRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException("The claim texts are invalid.", "request"));
+        var controller = CreateController(manager.Object);
+
+        var result = await controller.SearchAsync(new SearchRequest(), CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal("The claim texts are invalid.", badRequest.Value);
+    }
+
+    [Fact]
     public async Task UnexpectedInvalidOperationIsNotMappedToBadRequest()
     {
         var manager = new Mock<IClaimMemoryManager>();

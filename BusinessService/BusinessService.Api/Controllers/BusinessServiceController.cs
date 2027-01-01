@@ -1,11 +1,10 @@
 using System.Net.Mime;
 using System.Security.Claims;
 using BusinessService.Api.Contracts;
+using BusinessService.Api.Extensions;
 using BusinessService.Api.Managers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ClaimMemoryApiException = BusinessService.Api.Clients.ClaimMemoryService.ApiException;
-using ValidationScoringApiException = BusinessService.Api.Clients.ValidationScoringService.ApiException;
 
 namespace BusinessService.Api.Controllers;
 
@@ -75,7 +74,7 @@ public sealed class BusinessServiceController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(ex.ClientMessage);
         }
         catch (KeyNotFoundException)
         {
@@ -85,17 +84,9 @@ public sealed class BusinessServiceController : ControllerBase
         {
             return Conflict(ex.Message);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex.DownstreamFailureStatusCode is { } statusCode)
         {
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-        catch (ValidationScoringApiException)
-        {
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-        catch (ClaimMemoryApiException)
-        {
-            return StatusCode(StatusCodes.Status502BadGateway);
+            return StatusCode(statusCode);
         }
     }
 

@@ -8,7 +8,7 @@ public sealed class LLMExtractClaimsPromptToAgentRequestMapperTests
     [Fact]
     public void Map_DoesNotRequestQuotesFromModel()
     {
-        var request = LLMExtractClaimsPromptToAgentRequestMapper.Map("model", new LLMExtractClaimsPrompt
+        var request = LLMExtractClaimsPromptToAgentRequestMapper.Map("model", 4_000, new LLMExtractClaimsPrompt
         {
             Question = "Where do you live?",
             Answer = "Ich wohne in Berlin."
@@ -21,7 +21,7 @@ public sealed class LLMExtractClaimsPromptToAgentRequestMapperTests
     [Fact]
     public void Map_RestrictsClaimsToAnswerAndContextToReferences()
     {
-        var request = LLMExtractClaimsPromptToAgentRequestMapper.Map("model", new LLMExtractClaimsPrompt
+        var request = LLMExtractClaimsPromptToAgentRequestMapper.Map("model", 4_000, new LLMExtractClaimsPrompt
         {
             Question = "Wo wohnst du?",
             InitialAnswer = "In Berlin, seit 2019.",

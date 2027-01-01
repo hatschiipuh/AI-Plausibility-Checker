@@ -157,6 +157,26 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('reports a scoring timeout and allows retry', () => {
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep.mockReturnValue(
+      throwError(() => new SwaggerException('Gateway Timeout', 504, '', {}, null)),
+    );
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'took too long to respond',
+    );
+    const retryButton = fixture.nativeElement.querySelector(
+      '.request-error button',
+    ) as HTMLButtonElement;
+    expect(retryButton.textContent).toContain('Retry scoring');
+  });
+
   it('reports an incomplete create response without scoring', () => {
     createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
     app.question = 'Question?';

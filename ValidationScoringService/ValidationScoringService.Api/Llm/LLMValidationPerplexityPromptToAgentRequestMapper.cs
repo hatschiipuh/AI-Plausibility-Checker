@@ -8,6 +8,7 @@ public static class LLMValidationPerplexityPromptToAgentRequestMapper
 {
     public static PerplexityAgentRequest Map(
         string model,
+        int maxOutputTokens,
         LLMValidationPerplexitySonarPrompt prompt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
@@ -35,6 +36,7 @@ public static class LLMValidationPerplexityPromptToAgentRequestMapper
             Model = model,
             Instructions = instructions,
             Stream = false,
+            MaxOutputTokens = maxOutputTokens,
             ResponseFormat = PerplexityResponseFormatFactory.CreateValidationResult(hasClaims),
             Input =
             [

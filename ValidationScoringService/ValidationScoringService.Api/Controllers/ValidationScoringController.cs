@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using ValidationScoringService.Api.Contracts;
+using ValidationScoringService.Api.Extensions;
 using ValidationScoringService.Api.Llm;
 using ValidationScoringService.Api.Managers;
 
@@ -42,7 +43,7 @@ public sealed class ValidationScoringController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(ex.ClientMessage);
         }
         catch (HttpRequestException ex)
         {
@@ -51,6 +52,10 @@ public sealed class ValidationScoringController : ControllerBase
         catch (LLMResponseException ex)
         {
             return StatusCode(StatusCodes.Status502BadGateway, ex.Message);
+        }
+        catch (TimeoutException ex)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout, ex.Message);
         }
         catch (KeyNotFoundException)
         {

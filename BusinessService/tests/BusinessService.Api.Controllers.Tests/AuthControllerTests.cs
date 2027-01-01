@@ -5,6 +5,7 @@ using BusinessService.Api.Managers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using ClaimMemoryApiException = BusinessService.Api.Clients.ClaimMemoryService.ApiException;
 
 namespace BusinessService.Api.Controllers.Tests;
 
@@ -175,6 +176,42 @@ public sealed class AuthControllerTests
         var result = await controller.DeleteCurrentUserAsync(CancellationToken.None);
 
         Assert.IsType<NoContentResult>(result);
+    }
+
+    [Theory]
+    [InlineData(500, StatusCodes.Status502BadGateway)]
+    [InlineData(504, StatusCodes.Status504GatewayTimeout)]
+    public async Task DeleteCurrentUserAsync_ReturnsGatewayStatus_WhenClaimMemoryServiceFails(
+        int downstreamStatusCode, int expectedStatusCode)
+    {
+        var userId = Guid.NewGuid();
+        managerMock
+            .Setup(m => m.DeleteCurrentUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ClaimMemoryApiException(
+                "failed", downstreamStatusCode, "", new Dictionary<string, IEnumerable<string>>(), null!));
+
+        var controller = CreateController(userId);
+
+        var result = await controller.DeleteCurrentUserAsync(CancellationToken.None);
+
+        var status = Assert.IsType<StatusCodeResult>(result);
+        Assert.Equal(expectedStatusCode, status.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteCurrentUserAsync_ReturnsGatewayTimeout_WhenClaimMemoryCallTimesOut()
+    {
+        var userId = Guid.NewGuid();
+        managerMock
+            .Setup(m => m.DeleteCurrentUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TaskCanceledException("timeout", new TimeoutException()));
+
+        var controller = CreateController(userId);
+
+        var result = await controller.DeleteCurrentUserAsync(CancellationToken.None);
+
+        var status = Assert.IsType<StatusCodeResult>(result);
+        Assert.Equal(StatusCodes.Status504GatewayTimeout, status.StatusCode);
     }
 
     [Fact]

@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Moq.Protected;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Llm;
 using ValidationScoringService.Api.Tests.TestData;
@@ -81,6 +83,91 @@ public sealed class LLMPerplexityClientTests
                     request.Method == HttpMethod.Post
                     && request.RequestUri == new Uri("https://api.perplexity.ai/v1/agent")),
                 ItExpr.IsAny<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_SendsTheOutputTokenLimit()
+    {
+        string? requestBody = null;
+        var client = CreateClient(
+            _ => JsonResponse(AgentResponse("""{"score":0.8,"explanation":"Fine.","isFinal":true,"nextInquiry":null}""")),
+            body => requestBody = body);
+
+        await client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None);
+
+        using var document = JsonDocument.Parse(requestBody!);
+        Assert.Equal(1_234, document.RootElement.GetProperty("max_output_tokens").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("""{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]}""")]
+    [InlineData("""{"status":"failed","error":{"code":"server_error","type":"error"},"output":[]}""")]
+    public async Task EvaluateStepAsync_RejectsResponseThatIsNotCompleted(string responseBody)
+    {
+        var client = CreateClient(responseBody);
+
+        var exception = await Assert.ThrowsAsync<LLMResponseException>(
+            () => client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None));
+
+        Assert.Contains("status", exception.Message);
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_AcceptsCompletedStatus()
+    {
+        var client = CreateClient(
+            """{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"{\"score\":0.8,\"explanation\":\"Fine.\",\"isFinal\":true,\"nextInquiry\":null}"}]}]}""");
+
+        var result = await client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None);
+
+        Assert.Equal(0.8, result.Score);
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_RejectsBodyThatIsNotJson()
+    {
+        var client = CreateClient("<html>Bad gateway</html>");
+
+        await Assert.ThrowsAsync<LLMResponseException>(
+            () => client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_ReportsPipelineTimeoutAsTimeout()
+    {
+        var client = CreateClient(_ => throw new TimeoutRejectedException("attempt timed out"));
+
+        await Assert.ThrowsAsync<TimeoutException>(
+            () => client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_ReportsHttpClientTimeoutAsTimeout()
+    {
+        var client = CreateClient(_ => throw new TaskCanceledException("timeout", new TimeoutException()));
+
+        await Assert.ThrowsAsync<TimeoutException>(
+            () => client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_DoesNotReportCancellationByTheCallerAsTimeout()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        var client = CreateClient(_ => throw new OperationCanceledException(cancellation.Token));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), cancellation.Token));
+    }
+
+    [Fact]
+    public async Task EvaluateStepAsync_ReportsOpenCircuitAsProviderFailure()
+    {
+        var client = CreateClient(_ => throw new BrokenCircuitException("circuit is open"));
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => client.EvaluateStepAsync(AiScoreStepRequestBuilder.CreateValidRequest(), CancellationToken.None));
     }
 
     [Fact]
@@ -210,7 +297,13 @@ public sealed class LLMPerplexityClientTests
     });
 
     private static LLMPerplexityClient CreateClient(
-        string responseBody, HttpStatusCode statusCode = HttpStatusCode.OK, ILogger<LLMPerplexityClient>? logger = null)
+        string responseBody, HttpStatusCode statusCode = HttpStatusCode.OK, ILogger<LLMPerplexityClient>? logger = null) =>
+        CreateClient(_ => JsonResponse(responseBody, statusCode), logger: logger);
+
+    private static LLMPerplexityClient CreateClient(
+        Func<HttpRequestMessage, HttpResponseMessage> respond,
+        Action<string>? captureRequestBody = null,
+        ILogger<LLMPerplexityClient>? logger = null)
     {
         var handler = new Mock<HttpMessageHandler>(MockBehavior.Loose);
         handler
@@ -219,9 +312,10 @@ public sealed class LLMPerplexityClientTests
                 "SendAsync",
                 ItExpr.IsAny<HttpRequestMessage>(),
                 ItExpr.IsAny<CancellationToken>())
-            .ReturnsAsync(() => new HttpResponseMessage(statusCode)
+            .Returns<HttpRequestMessage, CancellationToken>(async (request, cancellationToken) =>
             {
-                Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
+                captureRequestBody?.Invoke(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return respond(request);
             });
 
         var httpClient = new HttpClient(handler.Object) { BaseAddress = new Uri("https://api.perplexity.ai") };
@@ -229,9 +323,13 @@ public sealed class LLMPerplexityClientTests
         {
             ApiKey = "test-key",
             BaseUrl = "https://api.perplexity.ai",
-            Model = "perplexity/sonar"
+            Model = "perplexity/sonar",
+            MaxOutputTokens = 1_234
         });
 
         return new LLMPerplexityClient(httpClient, settings, logger ?? NullLogger<LLMPerplexityClient>.Instance);
     }
+
+    private static HttpResponseMessage JsonResponse(string body, HttpStatusCode statusCode = HttpStatusCode.OK) =>
+        new(statusCode) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 }

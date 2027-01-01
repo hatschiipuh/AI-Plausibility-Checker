@@ -18,4 +18,7 @@ public sealed class PerplexityAgentRequest
 
     [JsonPropertyName("response_format")]
     public PerplexityResponseFormat? ResponseFormat { get; init; }
+
+    [JsonPropertyName("max_output_tokens")]
+    public int MaxOutputTokens { get; init; }
 }

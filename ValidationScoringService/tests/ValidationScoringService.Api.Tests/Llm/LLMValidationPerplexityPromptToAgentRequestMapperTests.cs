@@ -15,10 +15,12 @@ public sealed class LLMValidationPerplexityPromptToAgentRequestMapperTests
 
         var request = LLMValidationPerplexityPromptToAgentRequestMapper.Map(
             "perplexity/sonar",
+            4_000,
             prompt);
 
         Assert.Equal("perplexity/sonar", request.Model);
         Assert.False(request.Stream);
+        Assert.Equal(4_000, request.MaxOutputTokens);
         Assert.Contains("Return valid JSON only.", request.Instructions);
 
         var input = Assert.Single(request.Input);
@@ -38,7 +40,7 @@ public sealed class LLMValidationPerplexityPromptToAgentRequestMapperTests
     {
         var prompt = LLMValidationPerplexitySonarPromptBuilder.Build(AiScoreStepRequestBuilder.CreateValidRequest());
 
-        var request = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", prompt);
+        var request = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", 4_000, prompt);
 
         Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTRULES, request.Instructions);
         Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTSHAPE, request.Instructions);

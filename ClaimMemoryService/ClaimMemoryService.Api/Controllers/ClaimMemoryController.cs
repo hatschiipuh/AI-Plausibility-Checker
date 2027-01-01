@@ -1,6 +1,7 @@
 using System.Net.Mime;
 using System.Security.Claims;
 using ClaimMemoryService.Api.Contracts;
+using ClaimMemoryService.Api.Extensions;
 using ClaimMemoryService.Api.Managers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -74,7 +75,7 @@ public sealed class ClaimMemoryController(IClaimMemoryManager manager) : Control
         }
         catch (ArgumentException exception)
         {
-            return BadRequest(exception.Message);
+            return BadRequest(exception.ClientMessage);
         }
         catch (KeyNotFoundException)
         {
@@ -87,6 +88,10 @@ public sealed class ClaimMemoryController(IClaimMemoryManager manager) : Control
         catch (HttpRequestException)
         {
             return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        catch (TimeoutException)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout);
         }
     }
 
@@ -99,7 +104,7 @@ public sealed class ClaimMemoryController(IClaimMemoryManager manager) : Control
         }
         catch (ArgumentException exception)
         {
-            return BadRequest(exception.Message);
+            return BadRequest(exception.ClientMessage);
         }
         catch (KeyNotFoundException)
         {
@@ -112,6 +117,10 @@ public sealed class ClaimMemoryController(IClaimMemoryManager manager) : Control
         catch (HttpRequestException)
         {
             return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        catch (TimeoutException)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout);
         }
     }
 }

@@ -16,4 +16,15 @@ public static class ArgumentExceptionExtensions
             }
         }
     }
+
+    extension(ArgumentException exception)
+    {
+        // ArgumentException.Message appends " (Parameter 'name')". Parameter names are internals
+        // and must not reach clients, so responses use this message instead.
+        public string ClientMessage =>
+            string.IsNullOrEmpty(exception.ParamName)
+                ? exception.Message
+                : exception.Message.Replace(
+                    $" (Parameter '{exception.ParamName}')", string.Empty, StringComparison.Ordinal);
+    }
 }

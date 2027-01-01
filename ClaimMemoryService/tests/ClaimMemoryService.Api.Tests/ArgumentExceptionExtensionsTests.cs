@@ -20,6 +20,31 @@ public sealed class ArgumentExceptionExtensionsTests
     }
 
     [Fact]
+    public void ClientMessageOmitsTheParameterName()
+    {
+        var exception = new ArgumentException("User answer is required.", "request");
+
+        Assert.Contains("request", exception.Message);
+        Assert.Equal("User answer is required.", exception.ClientMessage);
+    }
+
+    [Fact]
+    public void ClientMessageOfGuardOmitsTheParameterName()
+    {
+        string? request = null;
+        var exception = Assert.Throws<ArgumentNullException>(() => ArgumentNullException.ThrowIfNull(request));
+
+        Assert.DoesNotContain("request", exception.ClientMessage);
+        Assert.DoesNotContain("Parameter", exception.ClientMessage);
+    }
+
+    [Fact]
+    public void ClientMessageWithoutParameterNameIsUnchanged()
+    {
+        Assert.Equal("Too many claims.", new ArgumentException("Too many claims.").ClientMessage);
+    }
+
+    [Fact]
     public async Task ManagerRejectsEmptyUserId()
     {
         await using var store = await TestStore.CreateAsync();
