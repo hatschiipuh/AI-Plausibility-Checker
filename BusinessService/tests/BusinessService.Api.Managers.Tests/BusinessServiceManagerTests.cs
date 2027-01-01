@@ -38,6 +38,11 @@ public sealed class BusinessServiceManagerTests
         Assert.Equal(request.Question, result.Question);
         Assert.Equal(request.InitialAnswer, result.InitialAnswer);
         Assert.Single(dbContext.Validations);
+        var initialStep = Assert.Single(dbContext.ValidationSteps);
+        Assert.Equal(request.Question, initialStep.Inquiry);
+        Assert.Equal(request.InitialAnswer, initialStep.UserAnswer);
+        Assert.Null(initialStep.Score);
+        Assert.Equal(initialStep.Id, result.PendingStepId);
     }
 
     [Fact]
@@ -70,10 +75,49 @@ public sealed class BusinessServiceManagerTests
     }
 
     [Fact]
+    public async Task ValidateStepAsync_ScoresInitialStepAndStoresNextInquiryAsPendingStep()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var initialStep = validation.Steps.Single();
+
+        var aiClient = new Mock<IValidationScoringServiceClient>();
+        VSScoreStepRequest? capturedRequest = null;
+        aiClient
+            .Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<VSScoreStepRequest, CancellationToken>((request, _) => capturedRequest = request)
+            .ReturnsAsync(new VSScoreStepResponse
+            {
+                Score = 0.4,
+                AiExplanation = "needs detail",
+                IsFinal = false,
+                NextInquiry = " Where exactly? "
+            });
+
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        var response = await manager.ValidateStepAsync(
+            validation.UserId, validation.Id, new ValidateStepRequest { StepId = initialStep.Id }, CancellationToken.None);
+
+        Assert.False(response.IsCompleted);
+        Assert.Equal("Where exactly?", response.NextInquiry);
+        Assert.Empty(capturedRequest!.Inquiries);
+        Assert.Equal(0.4, initialStep.Score);
+        Assert.Equal(validation.InitialAnswer, initialStep.UserAnswer);
+
+        var pendingStep = dbContext.ValidationSteps.Single(step => step.Score == null);
+        Assert.Equal(pendingStep.Id, response.NextStepId);
+        Assert.Equal("Where exactly?", pendingStep.Inquiry);
+        Assert.Null(pendingStep.UserAnswer);
+        Assert.True(pendingStep.CreatedAt > initialStep.CreatedAt);
+    }
+
+    [Fact]
     public async Task ValidateStepAsync_CompletesValidation_WhenAiMarksFinal()
     {
         await using var dbContext = CreateDbContext();
         var validation = await SeedValidationAsync(dbContext);
+        var pendingStep = await AddPendingFollowUpAsync(dbContext, validation, "Provide more context");
 
         var aiResponse = new VSScoreStepResponse
         {
@@ -93,8 +137,8 @@ public sealed class BusinessServiceManagerTests
         var manager = CreateManager(dbContext, aiClient.Object);
         var request = new ValidateStepRequest
         {
-            Inquiry = "Provide more context",
-            UserAnswer = "Here is the detail"
+            StepId = pendingStep.Id,
+            UserAnswer = " Here is the detail "
         };
 
         var response = await manager.ValidateStepAsync(validation.UserId, validation.Id, request, CancellationToken.None);
@@ -102,6 +146,8 @@ public sealed class BusinessServiceManagerTests
         Assert.True(response.IsCompleted);
         Assert.Equal(aiResponse.Score, response.Score);
         Assert.Equal(aiResponse.AiExplanation, response.AiExplanation);
+        Assert.Null(response.NextInquiry);
+        Assert.Null(response.NextStepId);
 
         var reloaded = await dbContext.Validations
             .Include(v => v.Steps)
@@ -109,15 +155,142 @@ public sealed class BusinessServiceManagerTests
 
         Assert.True(reloaded.IsCompleted);
         Assert.Equal(2, reloaded.Steps.Count);
-        var step = reloaded.Steps.Single(existingStep => existingStep.Inquiry == request.Inquiry);
+        var step = reloaded.Steps.Single(existingStep => existingStep.Id == pendingStep.Id);
         Assert.Equal(aiResponse.Score, step.Score);
         Assert.Equal(aiResponse.AiExplanation, step.AiExplanation);
-        Assert.Equal(request.Inquiry, step.Inquiry);
-        Assert.Equal(request.UserAnswer, step.UserAnswer);
+        Assert.True(step.IsFinal);
+        Assert.Equal("Provide more context", step.Inquiry);
+        Assert.Equal("Here is the detail", step.UserAnswer);
         Assert.NotNull(capturedRequest);
         var inquiry = Assert.Single(capturedRequest!.Inquiries);
-        Assert.Equal(request.Inquiry, inquiry.Inquiry);
-        Assert.Equal(request.UserAnswer, inquiry.UserAnswer);
+        Assert.Equal("Provide more context", inquiry.Inquiry);
+        Assert.Equal("Here is the detail", inquiry.UserAnswer);
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_ThrowsConflictException_WhenStepIsAlreadyScored()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var pendingStep = await AddPendingFollowUpAsync(dbContext, validation, "Where?");
+        var aiClient = new Mock<IValidationScoringServiceClient>();
+        aiClient
+            .Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VSScoreStepResponse { Score = 0.5, AiExplanation = "Assessment", NextInquiry = "Since when?" });
+        var manager = CreateManager(dbContext, aiClient.Object);
+        var request = new ValidateStepRequest { StepId = pendingStep.Id, UserAnswer = "Berlin" };
+
+        await manager.ValidateStepAsync(validation.UserId, validation.Id, request, CancellationToken.None);
+
+        // A retry after a lost response repeats the same request.
+        await Assert.ThrowsAsync<ConflictException>(
+            () => manager.ValidateStepAsync(validation.UserId, validation.Id, request, CancellationToken.None));
+
+        aiClient.Verify(
+            client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(3, dbContext.ValidationSteps.Count());
+        Assert.Single(dbContext.ValidationSteps, step => step.UserAnswer == "Berlin");
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_ThrowsKeyNotFoundException_WhenStepBelongsToAnotherValidation()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var otherValidation = await SeedValidationAsync(dbContext);
+        var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => manager.ValidateStepAsync(
+            validation.UserId,
+            validation.Id,
+            new ValidateStepRequest { StepId = otherValidation.Steps.Single().Id },
+            CancellationToken.None));
+
+        aiClient.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task ValidateStepAsync_RejectsFollowUpStepWithoutAnswer(string? userAnswer)
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var pendingStep = await AddPendingFollowUpAsync(dbContext, validation, "Where?");
+        var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => manager.ValidateStepAsync(
+            validation.UserId,
+            validation.Id,
+            new ValidateStepRequest { StepId = pendingStep.Id, UserAnswer = userAnswer },
+            CancellationToken.None));
+
+        aiClient.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_RejectsAnswerForInitialStep()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => manager.ValidateStepAsync(
+            validation.UserId,
+            validation.Id,
+            new ValidateStepRequest { StepId = validation.Steps.Single().Id, UserAnswer = "Another answer" },
+            CancellationToken.None));
+
+        aiClient.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_LeavesStepPending_WhenScoringFails()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var pendingStep = await AddPendingFollowUpAsync(dbContext, validation, "Where?");
+        var aiClient = new Mock<IValidationScoringServiceClient>();
+        aiClient
+            .Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("unavailable"));
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => manager.ValidateStepAsync(
+            validation.UserId,
+            validation.Id,
+            new ValidateStepRequest { StepId = pendingStep.Id, UserAnswer = "Berlin" },
+            CancellationToken.None));
+
+        Assert.False(dbContext.ChangeTracker.HasChanges());
+        Assert.Null(pendingStep.UserAnswer);
+        Assert.Null(pendingStep.Score);
+        Assert.Equal(2, dbContext.ValidationSteps.Count());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public async Task ValidateStepAsync_RejectsNonFinalScoringResponseWithoutNextInquiry(string? nextInquiry)
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var initialStep = validation.Steps.Single();
+        var aiClient = new Mock<IValidationScoringServiceClient>();
+        aiClient
+            .Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VSScoreStepResponse { Score = 0.5, AiExplanation = "Assessment", IsFinal = false, NextInquiry = nextInquiry });
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => manager.ValidateStepAsync(
+            validation.UserId, validation.Id, new ValidateStepRequest { StepId = initialStep.Id }, CancellationToken.None));
+
+        Assert.False(dbContext.ChangeTracker.HasChanges());
+        Assert.Null(initialStep.Score);
+        Assert.Single(dbContext.ValidationSteps);
     }
 
     [Fact]
@@ -126,6 +299,7 @@ public sealed class BusinessServiceManagerTests
         await using var dbContext = CreateDbContext();
         var validation = await SeedValidationAsync(dbContext);
         var initialStep = validation.Steps.Single();
+        initialStep.Score = 0.5;
 
         for (var index = 0; index < ValidationInputLimits.MaximumFollowUpQuestions; index++)
         {
@@ -135,10 +309,19 @@ public sealed class BusinessServiceManagerTests
                 ValidationId = validation.Id,
                 CreatedAt = initialStep.CreatedAt.AddSeconds(index + 1),
                 Inquiry = $"Follow-up {index + 1}",
-                UserAnswer = "Answer"
+                UserAnswer = "Answer",
+                Score = 0.5
             });
         }
 
+        var pendingStep = new ValidationStep
+        {
+            Id = Guid.NewGuid(),
+            ValidationId = validation.Id,
+            CreatedAt = initialStep.CreatedAt.AddMinutes(1),
+            Inquiry = "One more question?"
+        };
+        dbContext.ValidationSteps.Add(pendingStep);
         await dbContext.SaveChangesAsync();
 
         var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
@@ -150,7 +333,7 @@ public sealed class BusinessServiceManagerTests
                 validation.Id,
                 new ValidateStepRequest
                 {
-                    Inquiry = "One more question?",
+                    StepId = pendingStep.Id,
                     UserAnswer = "One more answer"
                 },
                 CancellationToken.None));
@@ -164,6 +347,7 @@ public sealed class BusinessServiceManagerTests
         await using var dbContext = CreateDbContext();
         var validation = await SeedValidationAsync(dbContext);
         var initialStep = validation.Steps.Single();
+        initialStep.Score = 0.5;
 
         for (var index = 0; index < 4; index++)
         {
@@ -173,10 +357,19 @@ public sealed class BusinessServiceManagerTests
                 ValidationId = validation.Id,
                 CreatedAt = initialStep.CreatedAt.AddSeconds(index + 1),
                 Inquiry = new string('q', ValidationInputLimits.MaximumInquiryCharacters),
-                UserAnswer = new string('a', ValidationInputLimits.MaximumUserAnswerCharacters)
+                UserAnswer = new string('a', ValidationInputLimits.MaximumUserAnswerCharacters),
+                Score = 0.5
             });
         }
 
+        var pendingStep = new ValidationStep
+        {
+            Id = Guid.NewGuid(),
+            ValidationId = validation.Id,
+            CreatedAt = initialStep.CreatedAt.AddMinutes(1),
+            Inquiry = "Another question?"
+        };
+        dbContext.ValidationSteps.Add(pendingStep);
         await dbContext.SaveChangesAsync();
 
         var aiClient = new Mock<IValidationScoringServiceClient>(MockBehavior.Strict);
@@ -188,7 +381,7 @@ public sealed class BusinessServiceManagerTests
                 validation.Id,
                 new ValidateStepRequest
                 {
-                    Inquiry = "Another question?",
+                    StepId = pendingStep.Id,
                     UserAnswer = "Another answer"
                 },
                 CancellationToken.None));
@@ -201,6 +394,7 @@ public sealed class BusinessServiceManagerTests
     {
         await using var dbContext = CreateDbContext();
         var validation = await SeedValidationAsync(dbContext);
+        var pendingStep = await AddPendingFollowUpAsync(dbContext, validation, "Where?");
         var scoring = new Mock<IValidationScoringServiceClient>();
         scoring.Setup(client => client.ExtractClaimsAsync(It.IsAny<VSExtractClaimsRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new VSExtractClaimsResponse
@@ -216,7 +410,13 @@ public sealed class BusinessServiceManagerTests
                 ]
             });
         scoring.Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new VSScoreStepResponse { Score = 0.8, AiExplanation = "Assessment", PairJudgments = [] });
+            .ReturnsAsync(new VSScoreStepResponse
+            {
+                Score = 0.8,
+                AiExplanation = "Assessment",
+                NextInquiry = "Since when?",
+                PairJudgments = []
+            });
         var memory = new Mock<Memory.IClaimMemoryServiceClient>();
         memory.Setup(client => client.SearchAsync(It.IsAny<Memory.SearchRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Memory.SearchResponse { Results = [new Memory.SearchResultModel { Candidates = [] }] });
@@ -224,7 +424,8 @@ public sealed class BusinessServiceManagerTests
         memory.Setup(client => client.CreateAsync(It.IsAny<Memory.CreateRequest>(), It.IsAny<CancellationToken>()))
             .Callback<Memory.CreateRequest, CancellationToken>((request, _) =>
             {
-                Assert.True(dbContext.ValidationSteps.Any(step => step.UserAnswer == "Berlin"));
+                Assert.False(dbContext.ChangeTracker.HasChanges());
+                Assert.True(dbContext.ValidationSteps.Any(step => step.UserAnswer == "Berlin" && step.Score == 0.8));
                 created = request;
             })
             .ReturnsAsync(new Memory.CreateResponse { Ids = [Guid.NewGuid()] });
@@ -234,12 +435,11 @@ public sealed class BusinessServiceManagerTests
         var manager = new BusinessServiceManager(dbContext, scoring.Object, claimMemory, new UserOperationManager());
 
         await manager.ValidateStepAsync(validation.UserId, validation.Id,
-            new ValidateStepRequest { Inquiry = "Where?", UserAnswer = "Berlin" }, CancellationToken.None);
+            new ValidateStepRequest { StepId = pendingStep.Id, UserAnswer = "Berlin" }, CancellationToken.None);
 
         memory.Verify(client => client.CreateAsync(It.IsAny<Memory.CreateRequest>(), It.IsAny<CancellationToken>()), Times.Once);
-        var savedStep = dbContext.ValidationSteps.Single(step => step.UserAnswer == "Berlin");
         var claim = Assert.Single(created!.Claims);
-        Assert.Equal(savedStep.Id, claim.CreatedInStepId);
+        Assert.Equal(pendingStep.Id, claim.CreatedInStepId);
         Assert.Equal(validation.Id, claim.CreatedInValidationId);
     }
 
@@ -253,7 +453,7 @@ public sealed class BusinessServiceManagerTests
         var manager = CreateManager(dbContext, Mock.Of<IValidationScoringServiceClient>());
 
         await Assert.ThrowsAsync<ConflictException>(() => manager.ValidateStepAsync(validation.UserId, validation.Id,
-            new ValidateStepRequest { Inquiry = "Where?", UserAnswer = "Berlin" }, CancellationToken.None));
+            new ValidateStepRequest { StepId = validation.Steps.Single().Id }, CancellationToken.None));
     }
 
     private static BusinessServiceManager CreateManager(BusinessDbContext dbContext, IValidationScoringServiceClient scoringClient)
@@ -264,12 +464,31 @@ public sealed class BusinessServiceManagerTests
         return new BusinessServiceManager(dbContext, scoringClient, claimMemoryManager, new UserOperationManager());
     }
 
+    // Scores the initial step and adds the follow-up inquiry that is waiting for the user's answer.
+    private static async Task<ValidationStep> AddPendingFollowUpAsync(
+        BusinessDbContext dbContext, Validation validation, string inquiry)
+    {
+        var initialStep = validation.Steps.Single();
+        initialStep.Score = 0.5;
+        var pendingStep = new ValidationStep
+        {
+            Id = Guid.NewGuid(),
+            ValidationId = validation.Id,
+            CreatedAt = initialStep.CreatedAt.AddSeconds(1),
+            Inquiry = inquiry
+        };
+        dbContext.ValidationSteps.Add(pendingStep);
+        await dbContext.SaveChangesAsync();
+
+        return pendingStep;
+    }
+
     private static async Task<Validation> SeedValidationAsync(BusinessDbContext dbContext)
     {
         var user = new User
         {
             Id = Guid.NewGuid(),
-            Email = "user@example.com",
+            Email = $"{Guid.NewGuid()}@example.com",
             DisplayName = "Existing User"
         };
 

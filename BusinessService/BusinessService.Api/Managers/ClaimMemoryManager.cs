@@ -205,12 +205,13 @@ public sealed class ClaimMemoryManager(
         }
 
         var steps = await dbContext.ValidationSteps.AsNoTracking()
-            .Where(step => stepIds.Contains(step.Id) && step.Validation.UserId == userId)
+            // A pending follow-up step has no answer yet and therefore cannot be the source of a claim.
+            .Where(step => stepIds.Contains(step.Id) && step.Validation.UserId == userId && step.UserAnswer != null)
             .Select(step => new
             {
                 step.Id,
                 step.Inquiry,
-                step.UserAnswer,
+                UserAnswer = step.UserAnswer!,
                 step.Validation.Question,
                 step.Validation.InitialAnswer,
                 IsFirstStep = !step.Validation.Steps.Any(other => other.CreatedAt < step.CreatedAt)

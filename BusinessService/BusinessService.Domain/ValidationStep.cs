@@ -11,7 +11,9 @@ public sealed class ValidationStep
 
     public DateTime CreatedAt { get; set; }
     public string Inquiry { get; set; } = string.Empty;
-    public string UserAnswer { get; set; } = string.Empty;
+
+    // Null while a follow-up inquiry is still waiting for the user's answer.
+    public string? UserAnswer { get; set; }
     public double? Score { get; set; }
     public string? AiExplanation { get; set; }
     public bool IsFinal { get; set; }

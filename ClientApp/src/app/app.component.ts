@@ -34,6 +34,12 @@ import { AuthService } from './auth.service';
 import { AccountMenuComponent } from './account-menu/account-menu.component';
 import { VALIDATION_INPUT_LIMITS } from './validation-input-limits';
 
+/** A follow-up question that the server stores until the user answers it. */
+interface PendingFollowUp {
+  stepId: string;
+  inquiry: string;
+}
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -69,15 +75,15 @@ export class AppComponent {
   initialAnswer = '';
   lastScore?: number;
   lastExplanation?: string;
-  nextInquiry?: string | null;
   isCompleted = false;
+  protected pendingFollowUp?: PendingFollowUp;
   protected errorMessage?: string;
   protected isCreatingValidation = false;
   protected isValidating = false;
   protected isLoadingDetails = false;
 
   private retryAction?:
-    | { kind: 'step'; validationId: string; inquiry: string; userAnswer: string }
+    | { kind: 'step'; validationId: string; stepId: string; userAnswer?: string }
     | { kind: 'details'; validationId: string };
 
   protected get isBusy(): boolean {
@@ -131,9 +137,9 @@ export class AppComponent {
       )
       .subscribe({
         next: (validation) => {
-          if (!validation.id) {
+          if (!validation.id || !validation.pendingStepId) {
             this.errorMessage =
-              'The validation could not be started because the server response contains no ID.';
+              'The validation could not be started because the server response is incomplete.';
             this.changeDetectorRef.markForCheck();
             return;
           }
@@ -143,9 +149,10 @@ export class AppComponent {
           this.steps = [];
           this.lastScore = undefined;
           this.lastExplanation = undefined;
-          this.nextInquiry = null;
+          this.pendingFollowUp = undefined;
           this.isCompleted = validation.isCompleted ?? false;
-          this.validateStep(validation.id, request.question, request.initialAnswer);
+          // The initial step already holds the question and the initial answer on the server.
+          this.validateStep(validation.id, validation.pendingStepId);
           this.changeDetectorRef.markForCheck();
         },
         error: (error: unknown) => {
@@ -158,17 +165,17 @@ export class AppComponent {
       });
   }
 
-  private validateStep(validationId: string, inquiry: string, userAnswer: string): void {
+  private validateStep(validationId: string, stepId: string, userAnswer?: string): void {
     if (this.isValidating) {
       return;
     }
 
     const request = new ValidateStepRequest({
-      inquiry,
+      stepId,
       userAnswer,
     });
 
-    const retryAction = { kind: 'step' as const, validationId, inquiry, userAnswer };
+    const retryAction = { kind: 'step' as const, validationId, stepId, userAnswer };
     this.retryAction = undefined;
     this.errorMessage = undefined;
     this.isValidating = true;
@@ -190,9 +197,12 @@ export class AppComponent {
             error,
             'The answer could not be scored. Your input is kept, so you can try again.',
           );
-          // A conflict means the validation is already completed, so retrying cannot succeed.
+          // A conflict means the server already scored this step, for example when an earlier
+          // response was lost. Retrying cannot succeed, but reloading shows the current state.
           this.retryAction =
-            error instanceof SwaggerException && error.status === 409 ? undefined : retryAction;
+            error instanceof SwaggerException && error.status === 409
+              ? { kind: 'details', validationId }
+              : retryAction;
           this.changeDetectorRef.markForCheck();
         },
       });
@@ -204,27 +214,31 @@ export class AppComponent {
       return;
     }
 
-    this.validateStep(action.validationId, action.inquiry, action.userAnswer);
+    this.validateStep(action.validationId, action.stepId, action.userAnswer);
   }
 
   private handleValidateStepResponse(response: {
     score?: number;
     aiExplanation?: string | undefined;
     nextInquiry?: string | undefined;
+    nextStepId?: string | undefined;
     isCompleted?: boolean;
   }): void {
     this.lastScore = response.score;
     this.lastExplanation = response.aiExplanation;
-    this.nextInquiry = response.nextInquiry;
     this.isCompleted = response.isCompleted ?? false;
+    this.pendingFollowUp =
+      !this.isCompleted && response.nextStepId && response.nextInquiry
+        ? { stepId: response.nextStepId, inquiry: response.nextInquiry }
+        : undefined;
     this.changeDetectorRef.markForCheck();
+
+    if (this.pendingFollowUp) {
+      this.openInquiryDialog(this.pendingFollowUp);
+    }
 
     if (this.currentValidation?.id) {
       this.loadValidationDetails(this.currentValidation.id);
-    }
-
-    if (response.nextInquiry && !response.isCompleted) {
-      this.openInquiryDialog(response.nextInquiry);
     }
   }
 
@@ -251,11 +265,13 @@ export class AppComponent {
           this.validationDetails = details;
           this.steps = details.steps ?? [];
           this.isCompleted = details.isCompleted ?? false;
+          this.pendingFollowUp = this.isCompleted
+            ? undefined
+            : this.findPendingFollowUp(this.steps);
           this.changeDetectorRef.markForCheck();
 
-          const openInquiry = this.getOpenInquiry(this.steps);
-          if (openInquiry && !this.isCompleted && !this.isInquiryDialogOpen) {
-            this.openInquiryDialog(openInquiry);
+          if (this.pendingFollowUp) {
+            this.openInquiryDialog(this.pendingFollowUp);
           }
         },
         error: (error: unknown) => {
@@ -287,7 +303,7 @@ export class AppComponent {
       }
 
       if (error.status === 409) {
-        return 'This validation is already completed. Start a new validation to continue.';
+        return 'This step was already scored or the validation is completed. Reload the history to see the current state.';
       }
 
       if (error.status === 502) {
@@ -298,15 +314,25 @@ export class AppComponent {
     return fallback;
   }
 
-  private getOpenInquiry(steps: ValidationStepModel[]): string | undefined {
-    const latestUnansweredStep = [...steps]
-      .reverse()
-      .find((step) => !!step.inquiry?.trim() && !step.userAnswer?.trim());
+  // The server stores a follow-up question as a step without an answer.
+  private findPendingFollowUp(steps: ValidationStepModel[]): PendingFollowUp | undefined {
+    for (const step of steps) {
+      const inquiry = step.inquiry?.trim();
+      if (step.id && inquiry && !step.userAnswer?.trim()) {
+        return { stepId: step.id, inquiry };
+      }
+    }
 
-    return latestUnansweredStep?.inquiry?.trim();
+    return undefined;
   }
 
-  openInquiryDialog(inquiry: string): void {
+  protected answerPendingFollowUp(): void {
+    if (this.pendingFollowUp && !this.isBusy) {
+      this.openInquiryDialog(this.pendingFollowUp);
+    }
+  }
+
+  private openInquiryDialog(followUp: PendingFollowUp): void {
     if (!this.currentValidation?.id) {
       return;
     }
@@ -324,7 +350,7 @@ export class AppComponent {
     >(InquiryDialogComponent, {
       width: '640px',
       disableClose: true,
-      data: { inquiry },
+      data: { inquiry: followUp.inquiry },
     });
 
     dialogRef.afterClosed().subscribe((result) => {
@@ -335,7 +361,7 @@ export class AppComponent {
         return;
       }
 
-      this.validateStep(this.currentValidation.id, inquiry, result.userAnswer);
+      this.validateStep(this.currentValidation.id, followUp.stepId, result.userAnswer);
     });
   }
 
@@ -347,7 +373,7 @@ export class AppComponent {
     this.initialAnswer = '';
     this.lastScore = undefined;
     this.lastExplanation = undefined;
-    this.nextInquiry = null;
+    this.pendingFollowUp = undefined;
     this.isCompleted = false;
     this.errorMessage = undefined;
     this.retryAction = undefined;

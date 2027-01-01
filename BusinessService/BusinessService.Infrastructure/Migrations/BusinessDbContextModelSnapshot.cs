@@ -15,7 +15,7 @@ namespace BusinessService.Infrastructure.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.8");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.12");
 
             modelBuilder.Entity("BusinessService.Domain.User", b =>
                 {
@@ -96,7 +96,6 @@ namespace BusinessService.Infrastructure.Migrations
                         .HasColumnType("REAL");
 
                     b.Property<string>("UserAnswer")
-                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("ValidationId")
