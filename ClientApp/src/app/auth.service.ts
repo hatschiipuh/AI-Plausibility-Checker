@@ -129,6 +129,10 @@ export class AuthService {
       return 'The server could not be reached.';
     }
 
+    if (error instanceof SwaggerException && error.status === 429) {
+      return 'Too many attempts. Please wait a minute and try again.';
+    }
+
     if (error instanceof SwaggerException && error.status >= 400 && error.status < 500) {
       return 'The request was rejected.';
     }

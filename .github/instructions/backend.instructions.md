@@ -44,6 +44,10 @@ You are working on the ASP.NET Core backend services of this repository.
 - Every controller requires authorization. Only `register` and `login` in `AuthController` allow anonymous calls.
 - `BusinessService` and `ClaimMemoryService` validate the user's JWT. `BusinessService` passes the token on to `ClaimMemoryService`, which separates the claims per user.
 - `ValidationScoringService` keeps no user data and authenticates the calling service instead: `BusinessService` sends the shared service key in the `X-Api-Key` header (`ValidationScoringService:ApiKey` there, `ServiceAuth:ApiKey` in the scoring service).
+- `register` and `login` carry the rate limit policy `AuthRateLimitSettings.PolicyName`. Add it to every new endpoint that accepts credentials without a token.
+- The rate limit is keyed by the client address. `BusinessService` reads `X-Forwarded-For` only when `ReverseProxy:TrustForwardedHeaders` is set, which is safe only while the reverse proxy is the sole way to reach the service. Do not publish its port in `docker-compose.yml`.
+- `AccountJwtBearerEvents` rejects the token of an account that no longer exists. Do not rely on the expiry of a token to end access.
+- Limit the length of every string that a request accepts. Keep the limits of the auth requests in `AuthInputLimits`, and check them in the manager as well, because the attributes on the contract only apply to HTTP requests.
 - Keys and signing keys are required settings that are validated on start. Never put them into `appsettings.json`, and compare a supplied key in constant time as `ServiceApiKeyAuthenticationHandler` does.
 
 ## Tests

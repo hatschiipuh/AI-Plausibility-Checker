@@ -591,8 +591,8 @@ export interface ICreateValidationRequest {
 }
 
 export class LoginRequest implements ILoginRequest {
-    email?: string | undefined;
-    password?: string | undefined;
+    email!: string;
+    password!: string;
 
     constructor(data?: ILoginRequest) {
         if (data) {
@@ -626,14 +626,14 @@ export class LoginRequest implements ILoginRequest {
 }
 
 export interface ILoginRequest {
-    email?: string | undefined;
-    password?: string | undefined;
+    email: string;
+    password: string;
 }
 
 export class RegisterRequest implements IRegisterRequest {
-    email?: string | undefined;
-    displayName?: string | undefined;
-    password?: string | undefined;
+    email!: string;
+    displayName!: string;
+    password!: string;
 
     constructor(data?: IRegisterRequest) {
         if (data) {
@@ -669,9 +669,9 @@ export class RegisterRequest implements IRegisterRequest {
 }
 
 export interface IRegisterRequest {
-    email?: string | undefined;
-    displayName?: string | undefined;
-    password?: string | undefined;
+    email: string;
+    displayName: string;
+    password: string;
 }
 
 export class UserModel implements IUserModel {
