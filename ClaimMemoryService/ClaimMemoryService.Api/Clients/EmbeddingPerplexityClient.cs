@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Polly;
+using Polly.Timeout;
 
 namespace ClaimMemoryService.Api.Clients;
 
@@ -40,9 +42,20 @@ public sealed class EmbeddingPerplexityClient(
         {
             throw new HttpRequestException("The embeddings response is invalid.", exception);
         }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (IsTimeout(exception, cancellationToken))
         {
-            throw new HttpRequestException("The embeddings request timed out.", exception);
+            throw new TimeoutException("The embeddings request timed out.", exception);
+        }
+        catch (ExecutionRejectedException exception)
+        {
+            // The resilience pipeline rejected the call without sending it, for example while the circuit is open.
+            throw new HttpRequestException("The embeddings request is temporarily not sent.", exception);
         }
     }
+
+    // The resilience pipeline reports a timeout as TimeoutRejectedException, HttpClient as a cancellation
+    // that the caller did not request.
+    private static bool IsTimeout(Exception exception, CancellationToken cancellationToken) =>
+        exception is TimeoutRejectedException
+        || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested;
 }

@@ -104,6 +104,40 @@ public sealed class ValidationScoringControllerTests
     }
 
     [Fact]
+    public async Task ScoreStepAsync_WhenProviderTimesOut_ReturnsGatewayTimeout()
+    {
+        var request = AiScoreStepRequestBuilder.CreateValidRequest();
+        var managerMock = new Mock<IValidationScoringManager>(MockBehavior.Strict);
+        managerMock
+            .Setup(manager => manager.ScoreStepAsync(request, CancellationToken.None))
+            .ThrowsAsync(new TimeoutException("Provider did not respond in time."));
+
+        var controller = new ValidationScoringController(managerMock.Object);
+
+        var actionResult = await controller.ScoreStepAsync(request, CancellationToken.None);
+
+        var objectResult = Assert.IsType<ObjectResult>(actionResult.Result);
+        Assert.Equal(StatusCodes.Status504GatewayTimeout, objectResult.StatusCode);
+    }
+
+    [Fact]
+    public async Task ScoreStepAsync_WhenRequestIsInvalid_ReturnsMessageWithoutParameterName()
+    {
+        var request = AiScoreStepRequestBuilder.CreateValidRequest();
+        var managerMock = new Mock<IValidationScoringManager>(MockBehavior.Strict);
+        managerMock
+            .Setup(manager => manager.ScoreStepAsync(request, CancellationToken.None))
+            .ThrowsAsync(new ArgumentException("Question must not be empty.", "question"));
+
+        var controller = new ValidationScoringController(managerMock.Object);
+
+        var actionResult = await controller.ScoreStepAsync(request, CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(actionResult.Result);
+        Assert.Equal("Question must not be empty.", badRequest.Value);
+    }
+
+    [Fact]
     public async Task ScoreStepAsync_WhenManagerThrowsHttpRequestException_ReturnsBadGateway()
     {
         var request = AiScoreStepRequestBuilder.CreateValidRequest();

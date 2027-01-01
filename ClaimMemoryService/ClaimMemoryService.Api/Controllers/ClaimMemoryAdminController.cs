@@ -26,5 +26,9 @@ public sealed class ClaimMemoryAdminController(IClaimMemoryManager manager) : Co
         {
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+        catch (TimeoutException)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout);
+        }
     }
 }

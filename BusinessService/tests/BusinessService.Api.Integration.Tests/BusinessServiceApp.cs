@@ -1,0 +1,96 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace BusinessService.Api.Integration.Tests;
+
+// Hosts the real BusinessService in memory: routing, model binding, JWT authentication, JSON
+// serialization, and a SQLite database created by the migrations. Only the two downstream
+// services are replaced by stubs.
+public sealed class BusinessServiceApp : WebApplicationFactory<Program>
+{
+    private readonly string databasePath =
+        Path.Combine(Path.GetTempPath(), $"business-service-tests-{Guid.NewGuid():N}.db");
+
+    public StubHttpMessageHandler ScoringService { get; } = new();
+
+    public StubHttpMessageHandler ClaimMemoryService { get; } = new();
+
+    // Timeout of the calls to the downstream services. Set it before the first request.
+    public TimeSpan? DownstreamTimeout { get; init; }
+
+    public HttpClient CreateAnonymousClient() =>
+        CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+    // Registers a new user and returns a client that sends the user's token.
+    public async Task<HttpClient> CreateClientForNewUserAsync()
+    {
+        var client = CreateAnonymousClient();
+        using var response = await client.PostAsJsonAsync("/api/Auth/register", new
+        {
+            email = $"{Guid.NewGuid():N}@example.com",
+            displayName = "Test User",
+            password = "Test-Passw0rd!"
+        });
+        response.EnsureSuccessStatusCode();
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", body.RootElement.GetProperty("accessToken").GetString());
+
+        return client;
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        // Program reads these values while it registers the services, so they must already be
+        // part of the host configuration.
+        builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Business"] = $"Data Source={databasePath}",
+                ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
+                ["ValidationScoringService:BaseUrl"] = "http://validation-scoring.test",
+                ["ClaimMemoryService:BaseUrl"] = "http://claim-memory.test"
+            }));
+
+        return base.CreateHost(builder);
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        // Keeps developer-specific settings such as user secrets out of the tests.
+        builder.UseEnvironment("IntegrationTest");
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient("ValidationScoringService", ApplyDownstreamTimeout)
+                .ConfigurePrimaryHttpMessageHandler(() => ScoringService);
+            services.AddHttpClient("ClaimMemoryService", ApplyDownstreamTimeout)
+                .ConfigurePrimaryHttpMessageHandler(() => ClaimMemoryService);
+        });
+    }
+
+    private void ApplyDownstreamTimeout(HttpClient client)
+    {
+        if (DownstreamTimeout is { } timeout)
+        {
+            client.Timeout = timeout;
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(databasePath);
+        }
+    }
+}

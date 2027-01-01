@@ -78,7 +78,7 @@ public sealed class ClaimScoringTests
     {
         var prompt = LLMValidationPerplexitySonarPromptBuilder.Build(RequestWithCandidate(Guid.NewGuid()));
 
-        var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", prompt);
+        var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", 4_000, prompt);
 
         Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTRULES, mapped.Instructions);
         Assert.Contains(LLMValidationPerplexitySonarPrompt.OUTPUTSHAPEWITHPAIRJUDGMENTS, mapped.Instructions);
@@ -93,7 +93,7 @@ public sealed class ClaimScoringTests
     {
         var request = RequestWithCandidate(Guid.NewGuid());
         var prompt = LLMValidationPerplexitySonarPromptBuilder.Build(request);
-        var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", prompt);
+        var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", 4_000, prompt);
         var content = Assert.Single(mapped.Input).Content;
         Assert.DoesNotContain("Similarity", content);
         Assert.Contains("Ich habe in M\\u00FCnchen gewohnt.", content);
@@ -169,7 +169,7 @@ public sealed class ClaimScoringTests
     {
         var request = RequestWithCandidate(Guid.NewGuid());
         var prompt = LLMValidationPerplexitySonarPromptBuilder.Build(request);
-        var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", prompt);
+        var mapped = LLMValidationPerplexityPromptToAgentRequestMapper.Map("perplexity/sonar", 4_000, prompt);
         var content = Assert.Single(mapped.Input).Content;
         Assert.Contains("Wo hast du fr\\u00FCher gewohnt?", content);
         Assert.Contains("must never be presented as a quote", mapped.Instructions);

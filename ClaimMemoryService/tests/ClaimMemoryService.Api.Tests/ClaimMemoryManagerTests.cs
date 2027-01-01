@@ -8,6 +8,23 @@ namespace ClaimMemoryService.Api.Tests;
 public sealed class ClaimMemoryManagerTests
 {
     [Fact]
+    public async Task TimestampsReadFromTheDatabaseAreUtc()
+    {
+        await using var store = await TestStore.CreateAsync();
+        var before = DateTime.UtcNow;
+        await store.Manager.CreateAsync(
+            Guid.NewGuid(), new CreateRequest { Claims = [ClaimWithText("stored")] }, CancellationToken.None);
+
+        // SQLite drops the kind of a DateTime. Without the converter the value would be "unspecified".
+        store.Db.ChangeTracker.Clear();
+        var claim = await store.Db.Claims.SingleAsync();
+
+        Assert.Equal(DateTimeKind.Utc, claim.CreatedAt.Kind);
+        Assert.Equal(DateTimeKind.Utc, claim.LastConfirmedAt.Kind);
+        Assert.InRange(claim.CreatedAt, before, DateTime.UtcNow);
+    }
+
+    [Fact]
     public async Task EmptySearchDoesNotCallEmbeddingClient()
     {
         await using var store = await TestStore.CreateAsync();

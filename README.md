@@ -139,6 +139,8 @@ dotnet test ClaimMemoryService/ClaimMemoryService.sln
 cd ClientApp && npm test
 ```
 
+The backend suites contain unit tests and integration tests. The integration tests host each service in memory, with a SQLite database created by the migrations where the service has one. They replace only the network to the neighbouring services and to Perplexity, so they cover authentication, the JSON contracts, the status codes, and the resilience pipeline.
+
 All four test suites are also automated in the CI pipeline (`.github/workflows/ci.yml`) and run on every push/PR against `main`.
 
 ## Authentication
@@ -169,8 +171,24 @@ Follow-up inquiries are server state. The client sends only the step ID and the 
 | Answer sent for the initial step, or no answer for a follow-up step | `400` |
 | Step already scored (for example a retry after a lost response), or validation completed | `409` |
 | Scoring fails, or a non-final result contains no follow-up inquiry | `502`, nothing is stored and the step can be retried |
+| Scoring does not answer in time | `504`, nothing is stored and the step can be retried |
+
+Error messages in a `400` response are written for the client and contain no parameter names. Timestamps are stored in UTC and returned with the `Z` marker, so the browser shows them in local time.
 
 Steps are ordered by their `Sequence`, which is unique per validation and starts at 1 for the initial step. A database that was created before this column existed and contains validations with more than one step cannot be migrated; remove it (`docker compose down -v`, or delete the local `business.db`) and let the service create a new one.
+
+## Resilience
+
+Calls to the Perplexity API run through the standard resilience pipeline of `Microsoft.Extensions.Http.Resilience`. It limits each attempt and the whole call, and it retries timeouts, network errors, and the status `408`, `429`, and `5xx` with exponential backoff.
+
+| Call | Per attempt | Retries | In total | Configuration |
+|---|---|---|---|---|
+| Agent API in `ValidationScoringService` | 30 s | 2 | 80 s | `Perplexity:AttemptTimeoutSeconds`, `Perplexity:MaxRetryAttempts`, `Perplexity:TotalTimeoutSeconds` |
+| Embeddings API in `ClaimMemoryService` | 10 s | 3 | 30 s | library defaults |
+
+`ValidationScoringService` also limits the output of a response with `Perplexity:MaxOutputTokens` (default 4000) and rejects a response whose status is not `completed`, for example one that was cut off at this limit.
+
+The limits are ordered from the inside out: the 80 seconds of an LLM call stay below the 100 seconds that `BusinessService` waits for `ValidationScoringService`, and nginx waits 180 seconds for `BusinessService`, because scoring one step calls the LLM twice. A timeout reaches the client as `504`, every other failure of a downstream service as `502`.
 
 ## API Client Generation
 

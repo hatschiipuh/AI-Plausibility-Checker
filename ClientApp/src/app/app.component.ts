@@ -309,6 +309,10 @@ export class AppComponent {
       if (error.status === 502) {
         return 'The scoring service is currently unavailable. Your input is kept, so you can try again.';
       }
+
+      if (error.status === 504) {
+        return 'The scoring service took too long to respond. Your input is kept, so you can try again.';
+      }
     }
 
     return fallback;

@@ -75,6 +75,65 @@ public sealed class BusinessServiceControllerTests
     }
 
     [Fact]
+    public async Task ValidateStepAsync_ReturnsGatewayTimeout_WhenDownstreamCallTimesOut()
+    {
+        // HttpClient reports its own timeout this way.
+        managerMock
+            .Setup(m => m.ValidateStepAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ValidateStepRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TaskCanceledException("timeout", new TimeoutException()));
+
+        var controller = CreateController(Guid.NewGuid());
+
+        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid() }, CancellationToken.None);
+
+        var status = Assert.IsType<StatusCodeResult>(result.Result);
+        Assert.Equal(StatusCodes.Status504GatewayTimeout, status.StatusCode);
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_ReturnsGatewayTimeout_WhenScoringServiceReportsTimeout()
+    {
+        managerMock
+            .Setup(m => m.ValidateStepAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ValidateStepRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ValidationScoringApiException("timeout", 504, "", new Dictionary<string, IEnumerable<string>>(), null!));
+
+        var controller = CreateController(Guid.NewGuid());
+
+        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid() }, CancellationToken.None);
+
+        var status = Assert.IsType<StatusCodeResult>(result.Result);
+        Assert.Equal(StatusCodes.Status504GatewayTimeout, status.StatusCode);
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_DoesNotMapRequestAbortedByTheCaller()
+    {
+        managerMock
+            .Setup(m => m.ValidateStepAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ValidateStepRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TaskCanceledException("aborted"));
+
+        var controller = CreateController(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<TaskCanceledException>(() => controller.ValidateStepAsync(
+            Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid() }, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_ReturnsMessageWithoutParameterName()
+    {
+        managerMock
+            .Setup(m => m.ValidateStepAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ValidateStepRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException("User answer is required.", "request"));
+
+        var controller = CreateController(Guid.NewGuid());
+
+        var result = await controller.ValidateStepAsync(Guid.NewGuid(), new ValidateStepRequest { StepId = Guid.NewGuid() }, CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal("User answer is required.", badRequest.Value);
+    }
+
+    [Fact]
     public async Task ValidateStepAsync_ReturnsConflict_WhenValidationIsCompleted()
     {
         var userId = Guid.NewGuid();

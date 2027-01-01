@@ -5,7 +5,7 @@ namespace ValidationScoringService.Api.Llm;
 
 public static class LLMExtractClaimsPromptToAgentRequestMapper
 {
-    public static PerplexityAgentRequest Map(string model, LLMExtractClaimsPrompt prompt)
+    public static PerplexityAgentRequest Map(string model, int maxOutputTokens, LLMExtractClaimsPrompt prompt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
         ArgumentNullException.ThrowIfNull(prompt);
@@ -15,6 +15,7 @@ public static class LLMExtractClaimsPromptToAgentRequestMapper
             Model = model,
             Instructions = LLMExtractClaimsPerplexitySonarPrompt.SYSTEMTASK,
             Stream = false,
+            MaxOutputTokens = maxOutputTokens,
             ResponseFormat = PerplexityResponseFormatFactory.CreateClaimExtractionResult(),
             Input =
             [

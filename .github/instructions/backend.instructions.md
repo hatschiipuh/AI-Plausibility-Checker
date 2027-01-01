@@ -31,14 +31,17 @@ You are working on the ASP.NET Core backend services of this repository.
 ## Errors
 - Use guard clauses with understandable error messages. Check GUIDs with `ArgumentException.ThrowIfEmpty` from the service's `Extensions/ArgumentExceptionExtensions.cs`.
 - Map exceptions in the controller consistently across all services:
-  1. `ArgumentException` to 400.
+  1. `ArgumentException` to 400 with its `ClientMessage` from `Extensions/ArgumentExceptionExtensions.cs`. It omits the parameter name, which is an internal detail.
   2. `UnauthorizedAccessException` to 401 with its message.
   3. `KeyNotFoundException` to 404.
   4. A dedicated conflict exception such as `ConflictException` or `ClaimConflictException` to 409.
   5. Invalid LLM output (`LLMResponseException`) and failures of downstream services (`HttpRequestException`, generated client exceptions) to 502.
+  6. A timeout of a downstream call to 504: a `TimeoutException` from the service's own clients, the timeout of an `HttpClient` behind a generated client, and a 504 answered by a downstream service.
+- Store timestamps in UTC as `DateTime`. The `UtcDateTimeConverter` of each `DbContext` restores the UTC kind that SQLite drops, so that JSON carries the `Z` marker.
 - Do not catch or map `InvalidOperationException`. It signals a programming error and ends as 500.
 
 ## Tests
 - Tests use xUnit and Moq and live in the `tests` folder of each service.
 - Never call real external APIs in tests. Use test doubles such as `FakeEmbeddingClient`.
+- Integration tests host a service with `WebApplicationFactory`, a SQLite database created by the migrations, and a `StubHttpMessageHandler` in place of the network. Use them for behavior that crosses a service boundary: authentication, JSON contracts, status codes, and the requests sent to other services.
 - Add or update tests when behavior changes, including negative cases.

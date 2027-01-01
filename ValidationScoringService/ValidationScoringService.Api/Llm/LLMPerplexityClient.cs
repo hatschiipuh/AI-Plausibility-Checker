@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Polly;
+using Polly.Timeout;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Llm;
 using ValidationScoringService.Api.Llm.Model;
@@ -34,6 +36,7 @@ public sealed class LLMPerplexityClient : ILLMClient
 
         var clientRequest = LLMValidationPerplexityPromptToAgentRequestMapper.Map(
             this.settings.Model,
+            this.settings.MaxOutputTokens,
             prompt);
 
         var payload = await SendAsync(clientRequest, cancellationToken).ConfigureAwait(false);
@@ -48,7 +51,8 @@ public sealed class LLMPerplexityClient : ILLMClient
         VSExtractClaimsRequest request, CancellationToken cancellationToken)
     {
         var prompt = LLMExtractClaimsPromptBuilder.Build(request);
-        var clientRequest = LLMExtractClaimsPromptToAgentRequestMapper.Map(settings.Model, prompt);
+        var clientRequest = LLMExtractClaimsPromptToAgentRequestMapper.Map(
+            settings.Model, settings.MaxOutputTokens, prompt);
         var payload = await SendAsync(clientRequest, cancellationToken).ConfigureAwait(false);
         var result = Deserialize<LLMExtractClaimsResult>(GetResponseContent(payload));
         var validatedResult = LLMExtractClaimsResultValidator.Validate(result);
@@ -65,12 +69,59 @@ public sealed class LLMPerplexityClient : ILLMClient
     private async Task<PerplexityAgentResponse> SendAsync(
         PerplexityAgentRequest request, CancellationToken cancellationToken)
     {
-        using var response = await httpClient.PostAsJsonAsync(
-            "v1/agent", request, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<PerplexityAgentResponse>(
-            cancellationToken: cancellationToken).ConfigureAwait(false)
-            ?? throw new LLMResponseException("Perplexity Agent API returned an empty response.");
+        PerplexityAgentResponse? payload;
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                "v1/agent", request, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            payload = await response.Content.ReadFromJsonAsync<PerplexityAgentResponse>(
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException exception)
+        {
+            throw new LLMResponseException("Perplexity Agent API returned invalid JSON.", exception);
+        }
+        catch (Exception exception) when (IsTimeout(exception, cancellationToken))
+        {
+            throw new TimeoutException("Perplexity Agent API did not respond in time.", exception);
+        }
+        catch (ExecutionRejectedException exception)
+        {
+            // The resilience pipeline rejected the call without sending it, for example while the circuit is open.
+            throw new HttpRequestException("Perplexity Agent API is temporarily not called.", exception);
+        }
+
+        if (payload is null)
+        {
+            throw new LLMResponseException("Perplexity Agent API returned an empty response.");
+        }
+
+        EnsureCompleted(payload);
+        return payload;
+    }
+
+    // The resilience pipeline reports a timeout as TimeoutRejectedException, HttpClient as a cancellation
+    // that the caller did not request.
+    private static bool IsTimeout(Exception exception, CancellationToken cancellationToken) =>
+        exception is TimeoutRejectedException
+        || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested;
+
+    // A response that stopped early, for example at the output token limit, contains truncated output.
+    // The status is only rejected when the provider sends one.
+    private void EnsureCompleted(PerplexityAgentResponse payload)
+    {
+        if (payload.Status is null or "completed")
+        {
+            return;
+        }
+
+        logger.LogWarning(
+            "Perplexity Agent API returned the status {Status} ({Reason}).",
+            payload.Status,
+            payload.IncompleteDetails?.Reason ?? payload.Error?.Code ?? "no reason");
+
+        throw new LLMResponseException($"Perplexity Agent API returned the status '{payload.Status}'.");
     }
 
     private static LLMResultModel ParseResultModel(
