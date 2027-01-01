@@ -16,12 +16,17 @@ namespace BusinessService.Api.Integration.Tests;
 // services are replaced by stubs.
 public sealed class BusinessServiceApp : WebApplicationFactory<Program>
 {
+    public const string ScoringServiceApiKey = "integration-test-scoring-key";
+
     private readonly string databasePath =
         Path.Combine(Path.GetTempPath(), $"business-service-tests-{Guid.NewGuid():N}.db");
 
     public StubHttpMessageHandler ScoringService { get; } = new();
 
     public StubHttpMessageHandler ClaimMemoryService { get; } = new();
+
+    // The key for the scoring service in the configuration. Null leaves the key unconfigured.
+    public string? ConfiguredScoringServiceApiKey { get; init; } = ScoringServiceApiKey;
 
     // Timeout of the calls to the downstream services. Set it before the first request.
     public TimeSpan? DownstreamTimeout { get; init; }
@@ -51,14 +56,19 @@ public sealed class BusinessServiceApp : WebApplicationFactory<Program>
     {
         // Program reads these values while it registers the services, so they must already be
         // part of the host configuration.
-        builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:Business"] = $"Data Source={databasePath}",
-                ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
-                ["ValidationScoringService:BaseUrl"] = "http://validation-scoring.test",
-                ["ClaimMemoryService:BaseUrl"] = "http://claim-memory.test"
-            }));
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Business"] = $"Data Source={databasePath}",
+            ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
+            ["ValidationScoringService:BaseUrl"] = "http://validation-scoring.test",
+            ["ClaimMemoryService:BaseUrl"] = "http://claim-memory.test"
+        };
+        if (ConfiguredScoringServiceApiKey is not null)
+        {
+            settings["ValidationScoringService:ApiKey"] = ConfiguredScoringServiceApiKey;
+        }
+
+        builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings));
 
         return base.CreateHost(builder);
     }

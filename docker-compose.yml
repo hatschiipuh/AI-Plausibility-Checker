@@ -31,6 +31,7 @@ services:
       Perplexity__BaseUrl: https://api.perplexity.ai
       Perplexity__Model: perplexity/sonar
       Perplexity__ApiKey: "${PERPLEXITY_API_KEY:?PERPLEXITY_API_KEY must be set}"
+      ServiceAuth__ApiKey: "${SCORING_SERVICE_API_KEY:?SCORING_SERVICE_API_KEY must be set}"
     expose:
       - "8080"
     networks:
@@ -48,6 +49,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Business: "Data Source=/data/business.db"
       ValidationScoringService__BaseUrl: http://validation-scoring-service:8080
+      ValidationScoringService__ApiKey: "${SCORING_SERVICE_API_KEY:?SCORING_SERVICE_API_KEY must be set}"
       ClaimMemoryService__BaseUrl: http://claim-memory-service:8080
       Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set}"
     volumes:

@@ -2,6 +2,7 @@ using System;
 using System.Net.Mime;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Extensions;
@@ -11,6 +12,7 @@ using ValidationScoringService.Api.Managers;
 namespace ValidationScoringService.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Produces(MediaTypeNames.Application.Json)]
 [Route("api/[controller]")]
 public sealed class ValidationScoringController : ControllerBase

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using ValidationScoringService.Api.Contracts;
 using ValidationScoringService.Api.Llm;
 
@@ -41,6 +42,35 @@ public sealed class ValidationScoringApiTests
         Assert.False(agentRequest.RootElement.GetProperty("stream").GetBoolean());
         Assert.Equal(4_000, agentRequest.RootElement.GetProperty("max_output_tokens").GetInt32());
         Assert.Equal("json_schema", agentRequest.RootElement.GetProperty("response_format").GetProperty("type").GetString());
+    }
+
+    [Theory]
+    [InlineData(ScoreStep, null)]
+    [InlineData(ScoreStep, "wrong-key")]
+    [InlineData(ExtractClaims, null)]
+    [InlineData(ExtractClaims, "wrong-key")]
+    public async Task RejectsCallersWithoutTheServiceKey(string path, string? apiKey)
+    {
+        await using var app = new ValidationScoringApp();
+        app.Perplexity.Respond = _ => AgentResponse(FollowUpResult);
+        var client = app.CreateHttpsClient(apiKey);
+
+        using var response = await client.PostAsJsonAsync(path, ScoreStepRequest());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Empty(app.Perplexity.Requests);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task DoesNotStartWithoutAServiceKey(string? configuredApiKey)
+    {
+        await using var app = new ValidationScoringApp { ConfiguredApiKey = configuredApiKey };
+
+        // Without this check an empty key would match a caller that sends an empty header.
+        Assert.Throws<OptionsValidationException>(() => app.CreateHttpsClient());
     }
 
     [Fact]

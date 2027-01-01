@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 
 namespace BusinessService.Api.Integration.Tests;
 
@@ -90,10 +91,20 @@ public sealed class ValidationFlowTests
             "The user lives in Berlin.",
             Assert.Single(scoringRequest.RootElement.GetProperty("newClaims").EnumerateArray()).GetProperty("text").GetString());
 
+        // The scoring service is called with the service key instead of the user's token.
+        Assert.NotEmpty(app.ScoringService.Requests);
+        Assert.All(app.ScoringService.Requests, request =>
+        {
+            Assert.Equal(BusinessServiceApp.ScoringServiceApiKey, request.ApiKey);
+            Assert.Null(request.Authorization);
+        });
+
         // The claim memory service is called on behalf of the user and stores the claim with its source step.
-        Assert.All(
-            app.ClaimMemoryService.Requests,
-            request => Assert.Equal(client.DefaultRequestHeaders.Authorization!.ToString(), request.Authorization));
+        Assert.All(app.ClaimMemoryService.Requests, request =>
+        {
+            Assert.Equal(client.DefaultRequestHeaders.Authorization!.ToString(), request.Authorization);
+            Assert.Null(request.ApiKey);
+        });
         using var createClaims = JsonDocument.Parse(app.ClaimMemoryService.RequestsTo("/Claims/Create").First().Body);
         var claim = Assert.Single(createClaims.RootElement.GetProperty("claims").EnumerateArray());
         Assert.Equal("Location", claim.GetProperty("category").GetString());
@@ -118,6 +129,30 @@ public sealed class ValidationFlowTests
             request.Path.EndsWith("/extract-claims", StringComparison.Ordinal) ? NoClaims : FinalScore);
         using var retried = await ValidateStepAsync(client, validationId, new { stepId });
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+    }
+
+    [Fact]
+    public async Task DoesNotStartWithoutAKeyForTheScoringService()
+    {
+        await using var app = new BusinessServiceApp { ConfiguredScoringServiceApiKey = null };
+
+        Assert.Throws<OptionsValidationException>(() => app.CreateAnonymousClient());
+    }
+
+    [Fact]
+    public async Task ReportsARejectedServiceKeyAsBadGateway()
+    {
+        await using var app = new BusinessServiceApp();
+        app.ScoringService.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        var client = await app.CreateClientForNewUserAsync();
+        using var validation = await CreateValidationAsync(client);
+        var validationId = validation.RootElement.GetProperty("id").GetGuid();
+        var stepId = validation.RootElement.GetProperty("pendingStepId").GetGuid();
+
+        using var response = await ValidateStepAsync(client, validationId, new { stepId });
+
+        // A wrong key is a configuration error between the services, not a missing login of the user.
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
     }
 
     [Fact]

@@ -21,10 +21,10 @@ The repo consists of four independent sub-projects:
 | `ClaimMemoryService` | Stores user claims, creates embeddings, and searches for related claims | ASP.NET Core 10 Web API, EF Core (SQLite) |
 | `ClientApp` | Single-page frontend with login, account management, and the validation flow | Angular 22 (standalone components, signals), Angular Material |
 
-`BusinessService` calls `ValidationScoringService` and `ClaimMemoryService` over REST. The scoring service extracts and compares claims; the memory service stores them and searches embeddings. `ClientApp` talks exclusively to `BusinessService` (via a generated NSwag client) and authenticates using JWT.
+`BusinessService` calls `ValidationScoringService` and `ClaimMemoryService` over REST. The scoring service extracts and compares claims; the memory service stores them and searches embeddings. `ClientApp` talks exclusively to `BusinessService` (via a generated NSwag client) and authenticates using JWT. `BusinessService` passes the user's JWT on to `ClaimMemoryService` and authenticates itself to `ValidationScoringService` with a shared service key; see [Authentication](#authentication).
 
 ```
-ClientApp --HTTP/JWT--> BusinessService --HTTP--> ValidationScoringService --> Perplexity Agent API
+ClientApp --HTTP/JWT--> BusinessService --HTTP/API key--> ValidationScoringService --> Perplexity Agent API
                                |
                                +--HTTP/JWT--> ClaimMemoryService --> Perplexity Embeddings API
 ```
@@ -47,13 +47,20 @@ Docker Engine with the Compose v2 plugin is required. Create the local environme
 cp .env.example .env
 ```
 
-The `.env` file is ignored by Git and must not be committed. Generate a local signing key, for example, with:
+The `.env` file is ignored by Git and must not be committed. It holds four values:
+
+| Variable | Used by | Value |
+|---|---|---|
+| `PERPLEXITY_API_KEY` | `ValidationScoringService`, `ClaimMemoryService` | your own Perplexity API key |
+| `JWT_SIGNING_KEY` | `BusinessService`, `ClaimMemoryService` | generated, at least 32 characters |
+| `CLAIM_MEMORY_ADMIN_API_KEY` | `ClaimMemoryService` | generated |
+| `SCORING_SERVICE_API_KEY` | `BusinessService`, `ValidationScoringService` | generated |
+
+Generate each of the three generated values separately, for example, with:
 
 ```bash
 openssl rand -hex 32
 ```
-
-Use the generated value for `JWT_SIGNING_KEY` in `.env`, generate a separate value for `CLAIM_MEMORY_ADMIN_API_KEY`, and set `PERPLEXITY_API_KEY` to your own key.
 
 Validate the Compose configuration and start all services:
 
@@ -62,7 +69,7 @@ docker compose config --quiet
 docker compose up --build
 ```
 
-The application is then available at `http://localhost:4200`. The BusinessService API is exposed at `http://localhost:5030`; the ValidationScoringService and ClaimMemoryService are reachable only inside the Compose backend network and are not published on host ports. SQLite databases are stored in the named `business-data` and `claim-memory-data` volumes. `docker compose down` keeps the data; `docker compose down -v` removes the volumes and their data.
+The application is then available at `http://localhost:4200`. The BusinessService API is exposed at `http://localhost:5030`; the ValidationScoringService and ClaimMemoryService are reachable only inside the Compose backend network and are not published on host ports. Both also authenticate their callers, see [Authentication](#authentication). SQLite databases are stored in the named `business-data` and `claim-memory-data` volumes. `docker compose down` keeps the data; `docker compose down -v` removes the volumes and their data.
 
 ## Setup & Run
 
@@ -73,20 +80,24 @@ cd BusinessService
 dotnet build BusinessService.sln
 dotnet ef database update --project BusinessService.Infrastructure --startup-project BusinessService.Api
 dotnet user-secrets set "Jwt:SigningKey" "<your-signing-key>" --project BusinessService.Api
+dotnet user-secrets set "ValidationScoringService:ApiKey" "<your-service-key>" --project BusinessService.Api
 dotnet run --project BusinessService.Api
 ```
 
 The JWT signing key is intentionally not stored in `appsettings.json`. Generate it with `openssl rand -hex 32` and configure the same value in BusinessService and ClaimMemoryService using .NET User Secrets for local development or `Jwt__SigningKey` in a deployment.
 
+The service key is a second generated value. BusinessService sends it to ValidationScoringService, so both need the same value: `ValidationScoringService:ApiKey` here and `ServiceAuth:ApiKey` there. Neither service starts without it.
+
 Runs by default at `https://localhost:5030` (HTTPS) / `http://localhost:5031` (HTTP). Uses a local SQLite database (`business.db`).
 
 ### 2. ValidationScoringService (port 5040/5041)
 
-Requires a Perplexity API key. This is **not** stored in `appsettings.json`, but configured via .NET User Secrets or an environment variable:
+Requires a Perplexity API key and the service key that BusinessService sends. Neither is stored in `appsettings.json`; both are configured via .NET User Secrets or an environment variable:
 
 ```bash
 cd ValidationScoringService/ValidationScoringService.Api
 dotnet user-secrets set "Perplexity:ApiKey" "<your-api-key>"
+dotnet user-secrets set "ServiceAuth:ApiKey" "<your-service-key>"
 dotnet run
 ```
 
@@ -154,6 +165,16 @@ All four test suites are also automated in the CI pipeline (`.github/workflows/c
 
 Ownership of validations is determined exclusively from the JWT claim, never from client-supplied IDs.
 
+The two internal services authenticate their callers as well:
+
+| Service | Caller | Credential |
+|---|---|---|
+| `ClaimMemoryService` | `BusinessService`, on behalf of a user | the user's JWT, passed on unchanged, because the service separates the claims per user |
+| `ClaimMemoryService`, admin endpoint | operator | `X-Api-Key` header with `Admin:ApiKey` |
+| `ValidationScoringService` | `BusinessService` | `X-Api-Key` header with the service key (`ServiceAuth:ApiKey`) |
+
+`ValidationScoringService` keeps no user data, but every call costs a request to the LLM provider. The service key ensures that these calls pass through `BusinessService` and its checks, even if the service becomes reachable from outside the backend network. A user's JWT would not achieve that, because anyone can register. A request without the key or with a wrong key gets `401`; `BusinessService` reports a rejected key to its client as `502`. The key is a shared static secret: changing it means updating both services and restarting them. A production deployment would use mutual TLS or tokens from an identity provider instead.
+
 ## Validation Flow
 
 A validation is an ordered list of steps. Each step holds one inquiry and the user's answer to it, and it is pending until it has been scored. All endpoints are authenticated and live under `/api/BusinessService/Validations`:
@@ -210,7 +231,7 @@ npm ci
 npm run generate-validationScoringService
 ```
 
-Prerequisite: `ValidationScoringService` must be running locally at `http://localhost:5041`.
+Prerequisite: `ValidationScoringService` must be running locally at `http://localhost:5041`. The OpenAPI specification itself is served without the service key.
 
 The ClaimMemoryService client is generated in the same way:
 

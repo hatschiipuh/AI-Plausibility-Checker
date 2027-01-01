@@ -40,6 +40,12 @@ You are working on the ASP.NET Core backend services of this repository.
 - Store timestamps in UTC as `DateTime`. The `UtcDateTimeConverter` of each `DbContext` restores the UTC kind that SQLite drops, so that JSON carries the `Z` marker.
 - Do not catch or map `InvalidOperationException`. It signals a programming error and ends as 500.
 
+## Authentication
+- Every controller requires authorization. Only `register` and `login` in `AuthController` allow anonymous calls.
+- `BusinessService` and `ClaimMemoryService` validate the user's JWT. `BusinessService` passes the token on to `ClaimMemoryService`, which separates the claims per user.
+- `ValidationScoringService` keeps no user data and authenticates the calling service instead: `BusinessService` sends the shared service key in the `X-Api-Key` header (`ValidationScoringService:ApiKey` there, `ServiceAuth:ApiKey` in the scoring service).
+- Keys and signing keys are required settings that are validated on start. Never put them into `appsettings.json`, and compare a supplied key in constant time as `ServiceApiKeyAuthenticationHandler` does.
+
 ## Tests
 - Tests use xUnit and Moq and live in the `tests` folder of each service.
 - Never call real external APIs in tests. Use test doubles such as `FakeEmbeddingClient`.
