@@ -29,10 +29,11 @@ public static partial class ValidationMapper
 
     [MapperIgnoreSource(nameof(ValidationStep.ValidationId))]
     [MapperIgnoreSource(nameof(ValidationStep.Validation))]
+    [MapperIgnoreSource(nameof(ValidationStep.Sequence))]
     private static partial ValidationStepModel ToStepModel(ValidationStep step);
 
     private static List<ValidationStepModel> ToStepModels(ICollection<ValidationStep> steps) =>
-        steps.OrderBy(step => step.CreatedAt).Select(ToStepModel).ToList();
+        steps.OrderBy(step => step.Sequence).Select(ToStepModel).ToList();
 
     // A step is pending until it is scored.
     private static Guid? ToPendingStepId(ICollection<ValidationStep> steps) =>

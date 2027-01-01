@@ -214,7 +214,7 @@ public sealed class ClaimMemoryManager(
                 UserAnswer = step.UserAnswer!,
                 step.Validation.Question,
                 step.Validation.InitialAnswer,
-                IsFirstStep = !step.Validation.Steps.Any(other => other.CreatedAt < step.CreatedAt)
+                IsFirstStep = !step.Validation.Steps.Any(other => other.Sequence < step.Sequence)
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 

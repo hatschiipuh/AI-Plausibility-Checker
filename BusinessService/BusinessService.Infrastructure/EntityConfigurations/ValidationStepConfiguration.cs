@@ -11,5 +11,9 @@ public sealed class ValidationStepConfiguration : IEntityTypeConfiguration<Valid
         builder.HasOne(s => s.Validation)
             .WithMany(v => v.Steps)
             .HasForeignKey(s => s.ValidationId);
+
+        // A validation has exactly one step per position.
+        builder.HasIndex(s => new { s.ValidationId, s.Sequence })
+            .IsUnique();
     }
 }

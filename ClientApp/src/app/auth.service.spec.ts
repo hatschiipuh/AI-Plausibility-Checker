@@ -13,8 +13,13 @@ import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
   const serverError = (status: number, message?: string) =>
-    new SwaggerException('An unexpected server error occurred.', status,
-      message === undefined ? '' : JSON.stringify(message), {}, null);
+    new SwaggerException(
+      'An unexpected server error occurred.',
+      status,
+      message === undefined ? '' : JSON.stringify(message),
+      {},
+      null,
+    );
 
   let service: AuthService;
   let register: Mock<BusinessServiceClient['register']>;
@@ -23,7 +28,11 @@ describe('AuthService', () => {
   let meDELETE: Mock<BusinessServiceClient['meDELETE']>;
 
   const accessTokenStorageKey = 'accessToken';
-  const user = new UserModel({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' });
+  const user = new UserModel({
+    id: 'user-id',
+    email: 'user@example.com',
+    displayName: 'Test User',
+  });
 
   beforeEach(() => {
     register = vi.fn<BusinessServiceClient['register']>();
@@ -87,9 +96,7 @@ describe('AuthService', () => {
   });
 
   it('sets an error message and does not call onSuccess when login fails', () => {
-    login.mockReturnValue(
-      throwError(() => serverError(400, 'Invalid email or password.')),
-    );
+    login.mockReturnValue(throwError(() => serverError(400, 'Invalid email or password.')));
     const onSuccess = vi.fn();
 
     service.login(new LoginRequest({ email: user.email, password: 'wrong' }), onSuccess);
@@ -105,7 +112,11 @@ describe('AuthService', () => {
     const onSuccess = vi.fn();
 
     service.register(
-      new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }),
+      new RegisterRequest({
+        email: user.email,
+        displayName: user.displayName,
+        password: 'secret123',
+      }),
       onSuccess,
     );
 
@@ -119,7 +130,11 @@ describe('AuthService', () => {
     const onSuccess = vi.fn();
 
     service.register(
-      new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }),
+      new RegisterRequest({
+        email: user.email,
+        displayName: user.displayName,
+        password: 'secret123',
+      }),
       onSuccess,
     );
 
@@ -157,9 +172,7 @@ describe('AuthService', () => {
     localStorage.setItem(accessTokenStorageKey, 'stored-token');
     meGET.mockReturnValue(of(user));
     service.restoreSession();
-    meDELETE.mockReturnValue(
-      throwError(() => serverError(500, 'Internal server error.')),
-    );
+    meDELETE.mockReturnValue(throwError(() => serverError(500, 'Internal server error.')));
     const onSuccess = vi.fn();
 
     service.deleteAccount(onSuccess);
@@ -170,10 +183,19 @@ describe('AuthService', () => {
   });
 
   it('reports the server message when registration fails', () => {
-    register.mockReturnValue(throwError(() => serverError(400, 'A user with this email already exists.')));
+    register.mockReturnValue(
+      throwError(() => serverError(400, 'A user with this email already exists.')),
+    );
     const onSuccess = vi.fn();
 
-    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), onSuccess);
+    service.register(
+      new RegisterRequest({
+        email: user.email,
+        displayName: user.displayName,
+        password: 'secret123',
+      }),
+      onSuccess,
+    );
 
     expect(service.errorMessage()).toBe('A user with this email already exists.');
     expect(onSuccess).not.toHaveBeenCalled();
@@ -182,7 +204,14 @@ describe('AuthService', () => {
   it('reports a registration failure when the server sends no message', () => {
     register.mockReturnValue(throwError(() => serverError(500)));
 
-    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), () => {});
+    service.register(
+      new RegisterRequest({
+        email: user.email,
+        displayName: user.displayName,
+        password: 'secret123',
+      }),
+      () => {},
+    );
 
     expect(service.errorMessage()).toBe('Registration failed.');
   });
@@ -190,16 +219,40 @@ describe('AuthService', () => {
   it('reports an unreachable server', () => {
     register.mockReturnValue(throwError(() => serverError(0)));
 
-    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), () => {});
+    service.register(
+      new RegisterRequest({
+        email: user.email,
+        displayName: user.displayName,
+        password: 'secret123',
+      }),
+      () => {},
+    );
 
     expect(service.errorMessage()).toBe('The server could not be reached.');
   });
 
   it('reports a rejected request when a client error has no plain message', () => {
-    register.mockReturnValue(throwError(() => new SwaggerException('An unexpected server error occurred.', 400,
-      JSON.stringify({ title: 'One or more validation errors occurred.', errors: {} }), {}, null)));
+    register.mockReturnValue(
+      throwError(
+        () =>
+          new SwaggerException(
+            'An unexpected server error occurred.',
+            400,
+            JSON.stringify({ title: 'One or more validation errors occurred.', errors: {} }),
+            {},
+            null,
+          ),
+      ),
+    );
 
-    service.register(new RegisterRequest({ email: user.email, displayName: user.displayName, password: 'secret123' }), () => {});
+    service.register(
+      new RegisterRequest({
+        email: user.email,
+        displayName: user.displayName,
+        password: 'secret123',
+      }),
+      () => {},
+    );
 
     expect(service.errorMessage()).toBe('The request was rejected.');
   });

@@ -20,8 +20,8 @@ export interface InquiryDialogResult {
   templateUrl: './inquiry-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'inquiry-dialog-host'
-  }
+    class: 'inquiry-dialog-host',
+  },
 })
 export class InquiryDialogComponent {
   readonly data = inject<InquiryDialogData>(MAT_DIALOG_DATA);

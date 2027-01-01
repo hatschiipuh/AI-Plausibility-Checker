@@ -42,6 +42,7 @@ public sealed class BusinessServiceManagerTests
         Assert.Equal(request.Question, initialStep.Inquiry);
         Assert.Equal(request.InitialAnswer, initialStep.UserAnswer);
         Assert.Null(initialStep.Score);
+        Assert.Equal(1, initialStep.Sequence);
         Assert.Equal(initialStep.Id, result.PendingStepId);
     }
 
@@ -109,7 +110,56 @@ public sealed class BusinessServiceManagerTests
         Assert.Equal(pendingStep.Id, response.NextStepId);
         Assert.Equal("Where exactly?", pendingStep.Inquiry);
         Assert.Null(pendingStep.UserAnswer);
-        Assert.True(pendingStep.CreatedAt > initialStep.CreatedAt);
+        Assert.Equal(initialStep.Sequence + 1, pendingStep.Sequence);
+    }
+
+    [Fact]
+    public async Task ValidateStepAsync_OrdersInquiriesBySequenceInsteadOfCreationTime()
+    {
+        await using var dbContext = CreateDbContext();
+        var validation = await SeedValidationAsync(dbContext);
+        var initialStep = validation.Steps.Single();
+        initialStep.Score = 0.5;
+
+        // The timestamps contradict the sequence, as they would after a clock adjustment.
+        dbContext.ValidationSteps.Add(new ValidationStep
+        {
+            Id = Guid.NewGuid(),
+            ValidationId = validation.Id,
+            Sequence = 2,
+            CreatedAt = initialStep.CreatedAt.AddMinutes(1),
+            Inquiry = "First follow-up",
+            UserAnswer = "First answer",
+            Score = 0.5
+        });
+        var pendingStep = new ValidationStep
+        {
+            Id = Guid.NewGuid(),
+            ValidationId = validation.Id,
+            Sequence = 3,
+            CreatedAt = initialStep.CreatedAt.AddSeconds(1),
+            Inquiry = "Second follow-up"
+        };
+        dbContext.ValidationSteps.Add(pendingStep);
+        await dbContext.SaveChangesAsync();
+
+        var aiClient = new Mock<IValidationScoringServiceClient>();
+        VSScoreStepRequest? capturedRequest = null;
+        aiClient
+            .Setup(client => client.ScoreStepAsync(It.IsAny<VSScoreStepRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<VSScoreStepRequest, CancellationToken>((request, _) => capturedRequest = request)
+            .ReturnsAsync(new VSScoreStepResponse { Score = 0.5, AiExplanation = "Assessment", NextInquiry = "Third follow-up" });
+        var manager = CreateManager(dbContext, aiClient.Object);
+
+        var response = await manager.ValidateStepAsync(
+            validation.UserId,
+            validation.Id,
+            new ValidateStepRequest { StepId = pendingStep.Id, UserAnswer = "Second answer" },
+            CancellationToken.None);
+
+        Assert.Equal(["First follow-up", "Second follow-up"], capturedRequest!.Inquiries.Select(inquiry => inquiry.Inquiry));
+        var nextStep = dbContext.ValidationSteps.Single(step => step.Id == response.NextStepId);
+        Assert.Equal(4, nextStep.Sequence);
     }
 
     [Fact]
@@ -307,6 +357,7 @@ public sealed class BusinessServiceManagerTests
             {
                 Id = Guid.NewGuid(),
                 ValidationId = validation.Id,
+                Sequence = index + 2,
                 CreatedAt = initialStep.CreatedAt.AddSeconds(index + 1),
                 Inquiry = $"Follow-up {index + 1}",
                 UserAnswer = "Answer",
@@ -318,6 +369,7 @@ public sealed class BusinessServiceManagerTests
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = ValidationInputLimits.MaximumFollowUpQuestions + 2,
             CreatedAt = initialStep.CreatedAt.AddMinutes(1),
             Inquiry = "One more question?"
         };
@@ -355,6 +407,7 @@ public sealed class BusinessServiceManagerTests
             {
                 Id = Guid.NewGuid(),
                 ValidationId = validation.Id,
+                Sequence = index + 2,
                 CreatedAt = initialStep.CreatedAt.AddSeconds(index + 1),
                 Inquiry = new string('q', ValidationInputLimits.MaximumInquiryCharacters),
                 UserAnswer = new string('a', ValidationInputLimits.MaximumUserAnswerCharacters),
@@ -366,6 +419,7 @@ public sealed class BusinessServiceManagerTests
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = 6,
             CreatedAt = initialStep.CreatedAt.AddMinutes(1),
             Inquiry = "Another question?"
         };
@@ -474,6 +528,7 @@ public sealed class BusinessServiceManagerTests
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = initialStep.Sequence + 1,
             CreatedAt = initialStep.CreatedAt.AddSeconds(1),
             Inquiry = inquiry
         };
@@ -505,6 +560,7 @@ public sealed class BusinessServiceManagerTests
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = 1,
             CreatedAt = validation.CreatedAt,
             Inquiry = validation.Question,
             UserAnswer = validation.InitialAnswer

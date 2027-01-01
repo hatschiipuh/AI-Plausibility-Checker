@@ -4,5 +4,5 @@ export const VALIDATION_INPUT_LIMITS = {
   maximumInquiryCharacters: 2_000,
   maximumUserAnswerCharacters: 8_000,
   maximumFollowUpQuestions: 10,
-  maximumPromptInputCharacters: 40_000
+  maximumPromptInputCharacters: 40_000,
 } as const;

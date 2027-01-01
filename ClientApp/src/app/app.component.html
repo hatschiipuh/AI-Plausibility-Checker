@@ -13,9 +13,7 @@
     <section class="request-error" aria-label="Request error">
       <p role="alert">{{ errorMessage }}</p>
       @if (canRetryStep) {
-        <button mat-stroked-button type="button" (click)="retryPendingStep()">
-          Retry scoring
-        </button>
+        <button mat-stroked-button type="button" (click)="retryPendingStep()">Retry scoring</button>
       }
       @if (canRetryDetails) {
         <button mat-stroked-button type="button" (click)="retryLoadValidationDetails()">

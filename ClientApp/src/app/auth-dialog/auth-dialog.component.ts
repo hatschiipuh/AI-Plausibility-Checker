@@ -20,11 +20,11 @@ import { LoginRequest, RegisterRequest } from '../api/business-service-client';
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
-    MatTabsModule
+    MatTabsModule,
   ],
   templateUrl: './auth-dialog.component.html',
   styleUrl: './auth-dialog.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthDialogComponent {
   private readonly authService = inject(AuthService);
@@ -36,13 +36,13 @@ export class AuthDialogComponent {
 
   readonly loginForm = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required]]
+    password: ['', [Validators.required]],
   });
 
   readonly registerForm = this.formBuilder.nonNullable.group({
     displayName: ['', [Validators.required]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]]
+    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   onLoginSubmit(): void {
@@ -69,7 +69,7 @@ export class AuthDialogComponent {
     const request = new RegisterRequest({
       displayName: displayName.trim(),
       email: email.trim(),
-      password
+      password,
     });
 
     this.authService.register(request, () => {

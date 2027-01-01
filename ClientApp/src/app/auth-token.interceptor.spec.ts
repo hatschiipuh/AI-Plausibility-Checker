@@ -12,7 +12,10 @@ describe('authTokenInterceptor', () => {
 
   it('adds the Authorization header when an access token is stored', () => {
     localStorage.setItem(accessTokenStorageKey, 'stored-token');
-    const request = new HttpRequest('GET', '/api/BusinessService/Validations/GetValidationsForUser');
+    const request = new HttpRequest(
+      'GET',
+      '/api/BusinessService/Validations/GetValidationsForUser',
+    );
     const next = vi.fn().mockReturnValue(of(new HttpResponse({ status: 200 })));
 
     authTokenInterceptor(request, next).subscribe();
@@ -23,7 +26,10 @@ describe('authTokenInterceptor', () => {
   });
 
   it('forwards the request unchanged when no access token is stored', () => {
-    const request = new HttpRequest('GET', '/api/BusinessService/Validations/GetValidationsForUser');
+    const request = new HttpRequest(
+      'GET',
+      '/api/BusinessService/Validations/GetValidationsForUser',
+    );
     const next = vi.fn().mockReturnValue(of(new HttpResponse({ status: 200 })));
 
     authTokenInterceptor(request, next).subscribe();

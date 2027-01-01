@@ -307,6 +307,7 @@ public sealed class ClaimMemoryManagerTests
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = 1,
             CreatedAt = createdAt,
             Inquiry = validation.Question,
             UserAnswer = firstStepAnswer ?? initialAnswer
@@ -315,6 +316,7 @@ public sealed class ClaimMemoryManagerTests
         {
             Id = Guid.NewGuid(),
             ValidationId = validation.Id,
+            Sequence = 2,
             CreatedAt = createdAt.AddSeconds(1),
             Inquiry = "Since when?",
             UserAnswer = secondAnswer

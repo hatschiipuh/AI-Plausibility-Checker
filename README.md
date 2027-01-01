@@ -152,6 +152,26 @@ All four test suites are also automated in the CI pipeline (`.github/workflows/c
 
 Ownership of validations is determined exclusively from the JWT claim, never from client-supplied IDs.
 
+## Validation Flow
+
+A validation is an ordered list of steps. Each step holds one inquiry and the user's answer to it, and it is pending until it has been scored. All endpoints are authenticated and live under `/api/BusinessService/Validations`:
+
+1. `POST CreateValidation` stores the question and the initial answer as the first, still unscored step and returns its ID as `pendingStepId`.
+2. `POST ValidateStep?validationId=<id>` scores the pending step named by `stepId`. The initial step already contains its answer; for a follow-up step the request also carries `userAnswer`.
+3. If the LLM asks a follow-up question, BusinessService stores it as the next pending step and returns it as `nextInquiry` together with `nextStepId`. Otherwise the step is final and the validation is completed.
+4. `GET GetValidationDetails?validationId=<id>` returns the validation with all steps in order, including a pending one. `GET GetValidationsForUser` lists the user's validations.
+
+Follow-up inquiries are server state. The client sends only the step ID and the answer, and BusinessService reads the inquiry from the stored step, so a client cannot submit its own inquiry text. The answer, its score, and the next pending step are saved together after successful scoring:
+
+| Situation | Result |
+|---|---|
+| Unknown validation or step, or one that belongs to another user | `404` |
+| Answer sent for the initial step, or no answer for a follow-up step | `400` |
+| Step already scored (for example a retry after a lost response), or validation completed | `409` |
+| Scoring fails, or a non-final result contains no follow-up inquiry | `502`, nothing is stored and the step can be retried |
+
+Steps are ordered by their `Sequence`, which is unique per validation and starts at 1 for the initial step. A database that was created before this column existed and contains validations with more than one step cannot be migrated; remove it (`docker compose down -v`, or delete the local `business.db`) and let the service create a new one.
+
 ## API Client Generation
 
 The TypeScript client for `ClientApp` is generated from `BusinessService`'s OpenAPI specification via [NSwag](https://github.com/RicoSuter/NSwag) and **must not be edited manually**:
