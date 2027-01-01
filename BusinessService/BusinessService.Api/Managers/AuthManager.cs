@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -21,6 +22,8 @@ public sealed class AuthManager : IAuthManager
     private readonly JwtSettings jwtSettings;
     private readonly Memory.IClaimMemoryServiceClient claimMemoryClient;
     private readonly UserOperationManager userOperationManager;
+    private static readonly EmailAddressAttribute EmailFormat = new();
+
     private readonly PasswordHasher<User> passwordHasher = new();
 
     public AuthManager(
@@ -46,12 +49,31 @@ public sealed class AuthManager : IAuthManager
             throw new ArgumentException("Email, display name, and password are required.", nameof(request));
         }
 
-        if (request.Password.Trim().Length < 8)
+        if (request.Password.Trim().Length < AuthInputLimits.MinimumPasswordCharacters)
         {
-            throw new ArgumentException("Password must be at least 8 characters long.", nameof(request));
+            throw new ArgumentException(
+                $"Password must be at least {AuthInputLimits.MinimumPasswordCharacters} characters long.", nameof(request));
+        }
+
+        if (request.Password.Length > AuthInputLimits.MaximumPasswordCharacters)
+        {
+            throw new ArgumentException(
+                $"Password must be at most {AuthInputLimits.MaximumPasswordCharacters} characters long.", nameof(request));
         }
 
         var normalizedEmail = NormalizeEmail(request.Email);
+        if (normalizedEmail.Length > AuthInputLimits.MaximumEmailCharacters || !EmailFormat.IsValid(normalizedEmail))
+        {
+            throw new ArgumentException("Email must be a valid email address.", nameof(request));
+        }
+
+        var displayName = request.DisplayName.Trim();
+        if (displayName.Length > AuthInputLimits.MaximumDisplayNameCharacters)
+        {
+            throw new ArgumentException(
+                $"Display name must be at most {AuthInputLimits.MaximumDisplayNameCharacters} characters long.", nameof(request));
+        }
+
         var userExists = await dbContext.Users.AnyAsync(
             user => user.Email == normalizedEmail,
             cancellationToken).ConfigureAwait(false);
@@ -65,13 +87,29 @@ public sealed class AuthManager : IAuthManager
         {
             Id = Guid.NewGuid(),
             Email = normalizedEmail,
-            DisplayName = request.DisplayName.Trim()
+            DisplayName = displayName
         };
 
         user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
         dbContext.Users.Add(user);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // Two registrations with the same email can both pass the check above. The unique index
+            // then rejects the one that is saved second.
+            dbContext.Entry(user).State = EntityState.Detached;
+            if (await dbContext.Users.AnyAsync(
+                    existingUser => existingUser.Email == normalizedEmail, cancellationToken).ConfigureAwait(false))
+            {
+                throw new ConflictException("A user with this email already exists.");
+            }
+
+            throw;
+        }
 
         return CreateAuthResponse(user);
     }
@@ -83,6 +121,13 @@ public sealed class AuthManager : IAuthManager
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
             throw new ArgumentException("Email and password are required.", nameof(request));
+        }
+
+        // An input beyond the limits cannot belong to an account, and hashing it would only cost time.
+        if (request.Email.Length > AuthInputLimits.MaximumEmailCharacters
+            || request.Password.Length > AuthInputLimits.MaximumPasswordCharacters)
+        {
+            throw new UnauthorizedAccessException("Invalid email or password.");
         }
 
         var normalizedEmail = NormalizeEmail(request.Email);

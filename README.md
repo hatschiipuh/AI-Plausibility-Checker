@@ -69,7 +69,7 @@ docker compose config --quiet
 docker compose up --build
 ```
 
-The application is then available at `http://localhost:4200`. The BusinessService API is exposed at `http://localhost:5030`; the ValidationScoringService and ClaimMemoryService are reachable only inside the Compose backend network and are not published on host ports. Both also authenticate their callers, see [Authentication](#authentication). SQLite databases are stored in the named `business-data` and `claim-memory-data` volumes. `docker compose down` keeps the data; `docker compose down -v` removes the volumes and their data.
+The application is then available at `http://localhost:4200`. None of the three backend services is published on a host port. The browser reaches `BusinessService` only through the nginx of `ClientApp` under `/api`, which is why `BusinessService` can trust the client address that nginx forwards; the ValidationScoringService and ClaimMemoryService are reachable only inside the Compose backend network. All three authenticate their callers, see [Authentication](#authentication). SQLite databases are stored in the named `business-data` and `claim-memory-data` volumes. `docker compose down` keeps the data; `docker compose down -v` removes the volumes and their data.
 
 ## Setup & Run
 
@@ -165,6 +165,14 @@ All four test suites are also automated in the CI pipeline (`.github/workflows/c
 
 Ownership of validations is determined exclusively from the JWT claim, never from client-supplied IDs.
 
+Registration and login are protected in three ways:
+
+- **Input limits:** the email must be well-formed and at most 254 characters long, the display name at most 100 characters, and the password between 8 and 128 characters. Other input gets `400`. An email that is already registered gets `409`, also when two registrations arrive at the same time.
+- **Rate limit:** `register` and `login` share a budget of 10 attempts per client address and minute (`AuthRateLimit:PermitLimit`, `AuthRateLimit:WindowSeconds`). Further attempts get `429` with a `Retry-After` header. The limit slows down password guessing and mass registration; it is kept in memory, so it does not span several instances or survive a restart.
+- **Deleted accounts:** each authenticated request checks that the account of the token still exists. The token of a deleted account gets `401` at once instead of staying valid until it expires.
+
+The rate limit needs the address of the client. Behind a reverse proxy that is the address the proxy forwards in `X-Forwarded-For`, and `BusinessService` uses it only when `ReverseProxy:TrustForwardedHeaders` is `true`, as in the Compose setup. The setting is safe only while the proxy is the sole way to reach the service: a client that reaches it directly could send any address in the header and get a fresh budget each time. It is therefore `false` by default, and the Compose setup does not publish the port of `BusinessService`.
+
 The two internal services authenticate their callers as well:
 
 | Service | Caller | Credential |
@@ -221,7 +229,7 @@ npm ci
 npm run generate:businessServiceClient-client
 ```
 
-Prerequisite: `BusinessService` must be running so the OpenAPI specification can be fetched.
+Prerequisite: `BusinessService` must be running locally at `https://localhost:5030` so the OpenAPI specification can be fetched. The Compose setup does not serve it: it publishes no port for `BusinessService` and runs without Swagger.
 
 The C# client used by `BusinessService` is generated from `ValidationScoringService`'s OpenAPI specification:
 

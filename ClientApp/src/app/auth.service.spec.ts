@@ -28,11 +28,9 @@ describe('AuthService', () => {
   let meDELETE: Mock<BusinessServiceClient['meDELETE']>;
 
   const accessTokenStorageKey = 'accessToken';
-  const user = new UserModel({
-    id: 'user-id',
-    email: 'user@example.com',
-    displayName: 'Test User',
-  });
+  const email = 'user@example.com';
+  const displayName = 'Test User';
+  const user = new UserModel({ id: 'user-id', email, displayName });
 
   beforeEach(() => {
     register = vi.fn<BusinessServiceClient['register']>();
@@ -88,7 +86,7 @@ describe('AuthService', () => {
     login.mockReturnValue(of(response));
     const onSuccess = vi.fn();
 
-    service.login(new LoginRequest({ email: user.email, password: 'secret123' }), onSuccess);
+    service.login(new LoginRequest({ email, password: 'secret123' }), onSuccess);
 
     expect(localStorage.getItem(accessTokenStorageKey)).toBe('new-token');
     expect(service.currentUser()).toEqual(user);
@@ -99,7 +97,7 @@ describe('AuthService', () => {
     login.mockReturnValue(throwError(() => serverError(400, 'Invalid email or password.')));
     const onSuccess = vi.fn();
 
-    service.login(new LoginRequest({ email: user.email, password: 'wrong' }), onSuccess);
+    service.login(new LoginRequest({ email, password: 'wrong' }), onSuccess);
 
     expect(service.errorMessage()).toBe('Invalid email or password.');
     expect(service.isAuthenticated()).toBe(false);
@@ -113,8 +111,8 @@ describe('AuthService', () => {
 
     service.register(
       new RegisterRequest({
-        email: user.email,
-        displayName: user.displayName,
+        email,
+        displayName,
         password: 'secret123',
       }),
       onSuccess,
@@ -131,8 +129,8 @@ describe('AuthService', () => {
 
     service.register(
       new RegisterRequest({
-        email: user.email,
-        displayName: user.displayName,
+        email,
+        displayName,
         password: 'secret123',
       }),
       onSuccess,
@@ -190,8 +188,8 @@ describe('AuthService', () => {
 
     service.register(
       new RegisterRequest({
-        email: user.email,
-        displayName: user.displayName,
+        email,
+        displayName,
         password: 'secret123',
       }),
       onSuccess,
@@ -206,8 +204,8 @@ describe('AuthService', () => {
 
     service.register(
       new RegisterRequest({
-        email: user.email,
-        displayName: user.displayName,
+        email,
+        displayName,
         password: 'secret123',
       }),
       () => {},
@@ -221,8 +219,8 @@ describe('AuthService', () => {
 
     service.register(
       new RegisterRequest({
-        email: user.email,
-        displayName: user.displayName,
+        email,
+        displayName,
         password: 'secret123',
       }),
       () => {},
@@ -247,8 +245,8 @@ describe('AuthService', () => {
 
     service.register(
       new RegisterRequest({
-        email: user.email,
-        displayName: user.displayName,
+        email,
+        displayName,
         password: 'secret123',
       }),
       () => {},
@@ -257,17 +255,27 @@ describe('AuthService', () => {
     expect(service.errorMessage()).toBe('The request was rejected.');
   });
 
+  it('asks the user to wait when the server limits the login attempts', () => {
+    login.mockReturnValue(throwError(() => serverError(429)));
+    const onSuccess = vi.fn();
+
+    service.login(new LoginRequest({ email, password: 'secret123' }), onSuccess);
+
+    expect(service.errorMessage()).toBe('Too many attempts. Please wait a minute and try again.');
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
   it('reports a login failure for non-HTTP failures', () => {
     login.mockReturnValue(throwError(() => new Error('boom')));
 
-    service.login(new LoginRequest({ email: user.email, password: 'secret123' }), () => {});
+    service.login(new LoginRequest({ email, password: 'secret123' }), () => {});
 
     expect(service.errorMessage()).toBe('Login failed.');
   });
 
   it('clears a previously set error message', () => {
     login.mockReturnValue(throwError(() => serverError(401)));
-    service.login(new LoginRequest({ email: user.email, password: 'wrong' }), () => {});
+    service.login(new LoginRequest({ email, password: 'wrong' }), () => {});
     expect(service.errorMessage()).toBeDefined();
 
     service.clearError();

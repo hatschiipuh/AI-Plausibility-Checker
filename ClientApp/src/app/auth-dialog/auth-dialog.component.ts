@@ -10,6 +10,12 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../auth.service';
 import { LoginRequest, RegisterRequest } from '../api/business-service-client';
 
+// These limits mirror AuthInputLimits of the BusinessService, which enforces them.
+const maximumEmailCharacters = 254;
+const maximumDisplayNameCharacters = 100;
+const minimumPasswordCharacters = 8;
+const maximumPasswordCharacters = 128;
+
 @Component({
   selector: 'app-auth-dialog',
   imports: [
@@ -35,14 +41,27 @@ export class AuthDialogComponent {
   readonly errorMessage = this.authService.errorMessage;
 
   readonly loginForm = this.formBuilder.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required]],
+    email: [
+      '',
+      [Validators.required, Validators.email, Validators.maxLength(maximumEmailCharacters)],
+    ],
+    password: ['', [Validators.required, Validators.maxLength(maximumPasswordCharacters)]],
   });
 
   readonly registerForm = this.formBuilder.nonNullable.group({
-    displayName: ['', [Validators.required]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    displayName: ['', [Validators.required, Validators.maxLength(maximumDisplayNameCharacters)]],
+    email: [
+      '',
+      [Validators.required, Validators.email, Validators.maxLength(maximumEmailCharacters)],
+    ],
+    password: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(minimumPasswordCharacters),
+        Validators.maxLength(maximumPasswordCharacters),
+      ],
+    ],
   });
 
   onLoginSubmit(): void {

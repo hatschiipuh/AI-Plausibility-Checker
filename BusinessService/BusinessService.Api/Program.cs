@@ -1,10 +1,14 @@
+using System.Globalization;
 using System.Text;
+using System.Threading.RateLimiting;
 using BusinessService.Api.Clients.ClaimMemoryService;
 using BusinessService.Api.Clients.ValidationScoringService;
 using BusinessService.Api.Managers;
 using BusinessService.Api.Security;
 using BusinessService.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -69,9 +73,61 @@ builder.Services
                  Encoding.UTF8.GetBytes(jwtSettings.SigningKey)),
              ClockSkew = TimeSpan.Zero
          };
+
+         // Rejects the token of an account that no longer exists.
+         options.EventsType = typeof(AccountJwtBearerEvents);
      });
+builder.Services.AddScoped<AccountJwtBearerEvents>();
 
 builder.Services.AddAuthorization();
+
+builder.Services.AddOptions<AuthRateLimitSettings>()
+    .Bind(builder.Configuration.GetSection("AuthRateLimit"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// Slows down password guessing and mass registration. The limit applies per client address.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        return ValueTask.CompletedTask;
+    };
+    options.AddPolicy(AuthRateLimitSettings.PolicyName, httpContext =>
+    {
+        var settings = httpContext.RequestServices.GetRequiredService<IOptions<AuthRateLimitSettings>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = settings.PermitLimit,
+                Window = TimeSpan.FromSeconds(settings.WindowSeconds),
+                QueueLimit = 0
+            });
+    });
+});
+
+// Behind the reverse proxy of the Compose stack every connection comes from the proxy. The address
+// of the client is the last entry of X-Forwarded-For, which the proxy appends itself.
+var reverseProxySettings = builder.Configuration.GetSection("ReverseProxy").Get<ReverseProxySettings>()
+    ?? new ReverseProxySettings();
+if (reverseProxySettings.TrustForwardedHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 builder.Services.AddSingleton<UserOperationManager>();
 builder.Services.AddScoped<IAuthManager, AuthManager>();
 builder.Services.AddHttpContextAccessor();
@@ -144,6 +200,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+if (reverseProxySettings.TrustForwardedHeaders)
+{
+    app.UseForwardedHeaders();
+}
+
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

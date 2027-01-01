@@ -6,6 +6,9 @@ import { AuthService } from '../auth.service';
 import { LoginRequest, RegisterRequest } from '../api/business-service-client';
 import { AuthDialogComponent } from './auth-dialog.component';
 
+// 254 characters: a local part of 64 and domain labels of 61, the longest form the email check accepts.
+const longestEmail = `${'a'.repeat(64)}@${'b'.repeat(61)}.${'c'.repeat(61)}.${'d'.repeat(61)}.com`;
+
 describe('AuthDialogComponent', () => {
   let fixture: ComponentFixture<AuthDialogComponent>;
   let component: AuthDialogComponent;
@@ -94,6 +97,45 @@ describe('AuthDialogComponent', () => {
 
     expect(authService.register).not.toHaveBeenCalled();
     expect(component.registerForm.controls.password.invalid).toBe(true);
+  });
+
+  it.each([
+    [
+      'display name',
+      { displayName: 'n'.repeat(101), email: 'user@example.com', password: 'secret123' },
+    ],
+    ['email', { displayName: 'Test User', email: `a${longestEmail}`, password: 'secret123' }],
+    [
+      'password',
+      { displayName: 'Test User', email: 'user@example.com', password: 'p'.repeat(129) },
+    ],
+  ])('rejects an overlong %s on registration', (_field, value) => {
+    component.registerForm.setValue(value);
+
+    component.onRegisterSubmit();
+
+    expect(authService.register).not.toHaveBeenCalled();
+    expect(component.registerForm.invalid).toBe(true);
+  });
+
+  it('accepts registration input at the maximum lengths', () => {
+    component.registerForm.setValue({
+      displayName: 'n'.repeat(100),
+      email: longestEmail,
+      password: 'p'.repeat(128),
+    });
+
+    component.onRegisterSubmit();
+
+    expect(authService.register).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an overlong password on login', () => {
+    component.loginForm.setValue({ email: 'user@example.com', password: 'p'.repeat(129) });
+
+    component.onLoginSubmit();
+
+    expect(authService.login).not.toHaveBeenCalled();
   });
 
   it('registers with the trimmed display name and email and closes the dialog on success', () => {

@@ -52,10 +52,12 @@ services:
       ValidationScoringService__ApiKey: "${SCORING_SERVICE_API_KEY:?SCORING_SERVICE_API_KEY must be set}"
       ClaimMemoryService__BaseUrl: http://claim-memory-service:8080
       Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set}"
+      # Only client-app reaches this service, so the address it forwards is the client's.
+      ReverseProxy__TrustForwardedHeaders: "true"
     volumes:
       - business-data:/data
-    ports:
-      - "5030:8080"
+    expose:
+      - "8080"
     networks:
       - frontend
       - backend

@@ -3,6 +3,7 @@ using BusinessService.Api.Contracts;
 using BusinessService.Api.Security;
 using BusinessService.Domain;
 using BusinessService.Infrastructure;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -94,6 +95,128 @@ public sealed class AuthManagerTests
         };
 
         await Assert.ThrowsAsync<ConflictException>(() => authManager.RegisterAsync(duplicateRequest, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RegisterAsync_ThrowsConflictException_WhenAConcurrentRegistrationIsSavedFirst()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<BusinessDbContext>().UseSqlite(connection).Options;
+        await using (var setup = new BusinessDbContext(options))
+        {
+            await setup.Database.MigrateAsync();
+        }
+
+        // The competing registration passes between the check for an existing user and the save.
+        var competitor = new BeforeFirstSaveInterceptor(async () =>
+        {
+            await using var other = new BusinessDbContext(options);
+            other.Users.Add(new User
+            {
+                Id = Guid.NewGuid(),
+                Email = "jane@example.com",
+                DisplayName = "Jane Doe",
+                PasswordHash = "hash"
+            });
+            await other.SaveChangesAsync();
+        });
+        await using var dbContext = new BusinessDbContext(
+            new DbContextOptionsBuilder<BusinessDbContext>().UseSqlite(connection).AddInterceptors(competitor).Options);
+        var authManager = CreateAuthManager(dbContext);
+
+        await Assert.ThrowsAsync<ConflictException>(() => authManager.RegisterAsync(
+            new RegisterRequest { Email = "Jane@Example.com", DisplayName = "Jane Doe", Password = "supersecret123" },
+            CancellationToken.None));
+
+        Assert.Equal(1, await dbContext.Users.CountAsync());
+        Assert.Empty(dbContext.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task RegisterAsync_RethrowsASaveFailure_WhenTheEmailIsNotTaken()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var failure = new BeforeFirstSaveInterceptor(() => throw new DbUpdateException("The database is not writable."));
+        await using var dbContext = new BusinessDbContext(
+            new DbContextOptionsBuilder<BusinessDbContext>().UseSqlite(connection).AddInterceptors(failure).Options);
+        await dbContext.Database.MigrateAsync();
+        var authManager = CreateAuthManager(dbContext);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => authManager.RegisterAsync(
+            new RegisterRequest { Email = "jane@example.com", DisplayName = "Jane Doe", Password = "supersecret123" },
+            CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("jane", "Jane Doe", "supersecret123")]
+    [InlineData("jane@", "Jane Doe", "supersecret123")]
+    [InlineData("jane@example.com", "Jane Doe", "        ")]
+    public async Task RegisterAsync_ThrowsArgumentException_WhenTheInputIsMalformed(
+        string email, string displayName, string password)
+    {
+        await using var dbContext = CreateDbContext();
+        var authManager = CreateAuthManager(dbContext);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => authManager.RegisterAsync(
+            new RegisterRequest { Email = email, DisplayName = displayName, Password = password },
+            CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(AuthInputLimits.MaximumEmailCharacters + 1, 10, 12)]
+    [InlineData(20, AuthInputLimits.MaximumDisplayNameCharacters + 1, 12)]
+    [InlineData(20, 10, AuthInputLimits.MaximumPasswordCharacters + 1)]
+    public async Task RegisterAsync_ThrowsArgumentException_WhenAFieldIsTooLong(
+        int emailLength, int displayNameLength, int passwordLength)
+    {
+        await using var dbContext = CreateDbContext();
+        var authManager = CreateAuthManager(dbContext);
+        const string domain = "@example.com";
+
+        await Assert.ThrowsAsync<ArgumentException>(() => authManager.RegisterAsync(
+            new RegisterRequest
+            {
+                Email = new string('a', emailLength - domain.Length) + domain,
+                DisplayName = new string('n', displayNameLength),
+                Password = new string('p', passwordLength)
+            },
+            CancellationToken.None));
+        Assert.Empty(dbContext.Users);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_AcceptsFieldsAtTheirMaximumLength()
+    {
+        await using var dbContext = CreateDbContext();
+        var authManager = CreateAuthManager(dbContext);
+        const string domain = "@example.com";
+
+        var response = await authManager.RegisterAsync(
+            new RegisterRequest
+            {
+                Email = new string('a', AuthInputLimits.MaximumEmailCharacters - domain.Length) + domain,
+                DisplayName = new string('n', AuthInputLimits.MaximumDisplayNameCharacters),
+                Password = new string('p', AuthInputLimits.MaximumPasswordCharacters)
+            },
+            CancellationToken.None);
+
+        Assert.Equal(AuthInputLimits.MaximumEmailCharacters, response.User.Email.Length);
+    }
+
+    [Theory]
+    [InlineData(AuthInputLimits.MaximumEmailCharacters + 1, 12)]
+    [InlineData(20, AuthInputLimits.MaximumPasswordCharacters + 1)]
+    public async Task LoginAsync_ThrowsUnauthorizedAccessException_WhenTheInputExceedsTheLimits(
+        int emailLength, int passwordLength)
+    {
+        await using var dbContext = CreateDbContext();
+        var authManager = CreateAuthManager(dbContext);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => authManager.LoginAsync(
+            new LoginRequest { Email = new string('a', emailLength), Password = new string('p', passwordLength) },
+            CancellationToken.None));
     }
 
     [Fact]

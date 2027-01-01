@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -27,6 +28,13 @@ public sealed class BusinessServiceApp : WebApplicationFactory<Program>
 
     // The key for the scoring service in the configuration. Null leaves the key unconfigured.
     public string? ConfiguredScoringServiceApiKey { get; init; } = ScoringServiceApiKey;
+
+    // Login and registration attempts per client and minute. The default keeps the limit out of
+    // the way of tests that are not about it.
+    public int AuthPermitLimit { get; init; } = 1_000;
+
+    // Whether the service takes the client address from X-Forwarded-For, as behind the reverse proxy.
+    public bool TrustForwardedHeaders { get; init; }
 
     // Timeout of the calls to the downstream services. Set it before the first request.
     public TimeSpan? DownstreamTimeout { get; init; }
@@ -61,7 +69,9 @@ public sealed class BusinessServiceApp : WebApplicationFactory<Program>
             ["ConnectionStrings:Business"] = $"Data Source={databasePath}",
             ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
             ["ValidationScoringService:BaseUrl"] = "http://validation-scoring.test",
-            ["ClaimMemoryService:BaseUrl"] = "http://claim-memory.test"
+            ["ClaimMemoryService:BaseUrl"] = "http://claim-memory.test",
+            ["AuthRateLimit:PermitLimit"] = AuthPermitLimit.ToString(CultureInfo.InvariantCulture),
+            ["ReverseProxy:TrustForwardedHeaders"] = TrustForwardedHeaders.ToString()
         };
         if (ConfiguredScoringServiceApiKey is not null)
         {

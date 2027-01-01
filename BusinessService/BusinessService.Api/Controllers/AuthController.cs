@@ -3,8 +3,10 @@ using System.Security.Claims;
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Extensions;
 using BusinessService.Api.Managers;
+using BusinessService.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BusinessService.Api.Controllers;
 
@@ -21,6 +23,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitSettings.PolicyName)]
     [HttpPost("register")]
     public Task<ActionResult<AuthResponse>> RegisterAsync(
         [FromBody] RegisterRequest request,
@@ -30,6 +33,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimitSettings.PolicyName)]
     [HttpPost("login")]
     public Task<ActionResult<AuthResponse>> LoginAsync(
         [FromBody] LoginRequest request,
