@@ -5,7 +5,9 @@ import {
   computed,
   effect,
   inject,
+  untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,10 +16,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatListModule } from '@angular/material/list';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { defer, finalize } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { defer, finalize, map } from 'rxjs';
 import {
   BusinessServiceClient,
   CreateValidationRequest,
@@ -34,6 +36,9 @@ import {
 import { AuthService } from './auth.service';
 import { AccountMenuComponent } from './account-menu/account-menu.component';
 import { VALIDATION_INPUT_LIMITS } from './validation-input-limits';
+
+/** The query parameter that holds the ID of the open validation, so that a reload finds it again. */
+const validationQueryParameter = 'validation';
 
 /** A follow-up question that the server stores until the user answers it. */
 interface PendingFollowUp {
@@ -52,7 +57,6 @@ interface PendingFollowUp {
     MatInputModule,
     MatButtonModule,
     MatProgressBarModule,
-    MatListModule,
     MatIconModule,
     AccountMenuComponent,
   ],
@@ -67,7 +71,14 @@ export class AppComponent {
   private readonly client = inject(BusinessServiceClient);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly validationIdInUrl = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(
+      map((params) => params.get(validationQueryParameter)),
+    ),
+  );
   private isInquiryDialogOpen = false;
+  private wasSignedIn = false;
 
   currentValidation?: ValidationModel;
   validationDetails?: ValidationDetailsModel;
@@ -121,9 +132,30 @@ export class AppComponent {
     this.authService.restoreSession();
 
     effect(() => {
-      if (!this.authService.isAuthenticated()) {
-        this.clearValidationState();
-        this.changeDetectorRef.markForCheck();
+      if (this.authService.isAuthenticated()) {
+        this.wasSignedIn = true;
+        return;
+      }
+
+      this.clearValidationState();
+      this.changeDetectorRef.markForCheck();
+
+      // An expired session keeps the ID, so that the user returns to the validation after the login.
+      if (this.wasSignedIn && untracked(this.authService.sessionNotice) !== 'expired') {
+        this.setValidationIdInUrl(null);
+      }
+
+      this.wasSignedIn = false;
+    });
+
+    effect(() => {
+      const validationId = this.validationIdInUrl();
+      if (
+        validationId &&
+        this.authService.isAuthenticated() &&
+        validationId !== this.currentValidation?.id
+      ) {
+        untracked(() => this.openValidation(validationId));
       }
     });
   }
@@ -168,6 +200,7 @@ export class AppComponent {
           }
 
           this.currentValidation = validation;
+          this.setValidationIdInUrl(validation.id);
           this.validationDetails = undefined;
           this.steps = [];
           this.lastScore = undefined;
@@ -277,6 +310,23 @@ export class AppComponent {
     }
   }
 
+  // Shows a validation that was started before the page was loaded.
+  private openValidation(validationId: string): void {
+    this.clearValidationState();
+    this.currentValidation = new ValidationModel({ id: validationId });
+    this.loadValidationDetails(validationId);
+  }
+
+  // Replaces the history entry: going back leaves the page instead of switching the validation
+  // while a request for the current one may still be running.
+  private setValidationIdInUrl(validationId: string | null): void {
+    void this.router.navigate([], {
+      queryParams: { [validationQueryParameter]: validationId },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   loadValidationDetails(validationId: string): void {
     if (this.isLoadingDetails) {
       return;
@@ -307,6 +357,7 @@ export class AppComponent {
           this.pendingFollowUp = this.isCompleted
             ? undefined
             : this.findPendingFollowUp(this.steps);
+          this.showStoredValidation(validationId, details);
           this.changeDetectorRef.markForCheck();
 
           if (this.pendingFollowUp) {
@@ -318,6 +369,15 @@ export class AppComponent {
             return;
           }
 
+          // The ID in the URL is malformed, or the validation does not exist for this account.
+          if (error instanceof SwaggerException && (error.status === 400 || error.status === 404)) {
+            this.clearValidationState();
+            this.setValidationIdInUrl(null);
+            this.errorMessage = 'This validation was not found in your account.';
+            this.changeDetectorRef.markForCheck();
+            return;
+          }
+
           this.errorMessage = this.getRequestErrorMessage(
             error,
             'The history could not be loaded. Please try again.',
@@ -326,6 +386,25 @@ export class AppComponent {
           this.changeDetectorRef.markForCheck();
         },
       });
+  }
+
+  // Fills what the page does not know after a reload: the input, the last score, and an answer that
+  // is stored but was not scored, for example because the scoring failed before the reload.
+  private showStoredValidation(validationId: string, details: ValidationDetailsModel): void {
+    this.question ||= details.question ?? '';
+    this.initialAnswer ||= details.initialAnswer ?? '';
+
+    const lastScoredStep = this.steps.filter((step) => step.score != null).at(-1);
+    if (lastScoredStep) {
+      this.lastScore = lastScoredStep.score;
+      this.lastExplanation = lastScoredStep.aiExplanation;
+    }
+
+    const unscoredStep = this.steps.find((step) => step.score == null && step.userAnswer?.trim());
+    if (unscoredStep?.id) {
+      this.errorMessage = 'Your answer is stored but has not been scored yet.';
+      this.retryAction = { kind: 'step', validationId, stepId: unscoredStep.id };
+    }
   }
 
   protected retryLoadValidationDetails(): void {

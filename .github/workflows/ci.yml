@@ -105,9 +105,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The placeholder values are enough to start the services. Nothing in this job calls Perplexity.
+      # Random values are enough to start the services. Nothing in this job calls Perplexity.
       - name: Create the environment file
-        run: cp .env.example .env
+        run: |
+          grep -o '^[A-Z_]*=' .env.example | while read -r name; do
+            echo "$name$(openssl rand -hex 32)"
+          done > .env
 
       - name: Validate the configuration
         run: docker compose config --quiet

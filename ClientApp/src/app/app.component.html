@@ -109,7 +109,7 @@
   @if (lastScore !== undefined) {
     <mat-card>
       <mat-card-header>
-        <mat-card-title>Score</mat-card-title>
+        <mat-card-title>Plausibility score</mat-card-title>
       </mat-card-header>
       <mat-card-content>
         <mat-progress-bar mode="determinate" [value]="lastScore * 100"></mat-progress-bar>
@@ -148,21 +148,21 @@
         <mat-card-title>History</mat-card-title>
       </mat-card-header>
       <mat-card-content>
-        <mat-list>
+        <ol class="step-list">
           @for (step of steps; track step.id) {
-            <mat-list-item>
-              <div matListItemTitle>{{ step.inquiry }}</div>
-              <div matListItemLine>Answer: {{ step.userAnswer ?? '-' }}</div>
-              <div matListItemLine>Score: {{ step.score ?? '-' }}</div>
+            <li>
+              <p class="step-inquiry">{{ step.inquiry }}</p>
+              <p>Answer: {{ step.userAnswer ?? '-' }}</p>
+              <p>Score: {{ (step.score | number: '1.2-2') ?? '-' }}</p>
               @if (step.isFinal) {
-                <div matListItemLine>Final step</div>
+                <p>Final step</p>
               }
               @if (step.aiExplanation) {
-                <div matListItemLine>AI explanation: {{ step.aiExplanation }}</div>
+                <p>AI explanation: {{ step.aiExplanation }}</p>
               }
-            </mat-list-item>
+            </li>
           }
-        </mat-list>
+        </ol>
       </mat-card-content>
     </mat-card>
   }
