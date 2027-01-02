@@ -11,7 +11,7 @@ public static class PerplexityResponseFormatFactory
         var properties = new Dictionary<string, object>
         {
             ["score"] = new { type = "number", minimum = 0.0, maximum = 1.0 },
-            ["explanation"] = new { type = "string" },
+            ["explanation"] = new { type = "string", maxLength = ValidationInputLimits.MaximumExplanationCharacters },
             ["isFinal"] = new { type = "boolean" },
             ["nextInquiry"] = new
             {

@@ -1,5 +1,6 @@
-# Opens pull requests for outdated dependencies once a week. Minor and patch updates of an
-# ecosystem arrive together in one pull request, every major update in its own.
+# Opens pull requests for outdated dependencies once a week. An update joins the first group it
+# matches: all updates of the test packages, then the remaining minor and patch updates. Each other
+# major update gets its own pull request, which covers all services that use the package.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -10,8 +11,17 @@ updates:
     schedule:
       interval: weekly
     groups:
+      nuget-tests:
+        patterns:
+          - coverlet.collector
+          - Microsoft.NET.Test.Sdk
+          - Moq
+          - "xunit*"
       nuget-minor-and-patch:
         update-types: [minor, patch]
+      nuget-major:
+        group-by: dependency-name
+        update-types: [major]
     ignore:
       # The major version of these packages follows .NET itself, which is upgraded on purpose.
       - dependency-name: "Microsoft.AspNetCore.*"
@@ -30,6 +40,11 @@ updates:
     schedule:
       interval: weekly
     groups:
+      npm-tests:
+        patterns:
+          - jsdom
+          - vitest
+          - "@vitest/*"
       npm-minor-and-patch:
         update-types: [minor, patch]
     ignore:

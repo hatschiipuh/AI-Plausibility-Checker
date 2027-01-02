@@ -26,6 +26,12 @@ public static class LLMResultModelValidator
                 "The LLM response contains no explanation.");
         }
 
+        if (result.Explanation.Length > ValidationInputLimits.MaximumExplanationCharacters)
+        {
+            throw new LLMResponseException(
+                $"The LLM response contains an explanation longer than {ValidationInputLimits.MaximumExplanationCharacters} characters.");
+        }
+
         if (result.NextInquiry?.Length > ValidationInputLimits.MaximumInquiryCharacters)
         {
             throw new LLMResponseException(

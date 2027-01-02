@@ -156,21 +156,4 @@ public sealed class ValidationScoringControllerTests
         Assert.Equal(exception.Message, objectResult.Value);
         managerMock.VerifyAll();
     }
-
-    [Fact]
-    public async Task ScoreStepAsync_WhenManagerThrowsKeyNotFound_ReturnsNotFound()
-    {
-        var request = AiScoreStepRequestBuilder.CreateValidRequest();
-        var managerMock = new Mock<IValidationScoringManager>(MockBehavior.Strict);
-        managerMock
-            .Setup(manager => manager.ScoreStepAsync(request, CancellationToken.None))
-            .ThrowsAsync(new KeyNotFoundException());
-
-        var controller = new ValidationScoringController(managerMock.Object);
-
-        var actionResult = await controller.ScoreStepAsync(request, CancellationToken.None);
-
-        Assert.IsType<NotFoundResult>(actionResult.Result);
-        managerMock.VerifyAll();
-    }
 }

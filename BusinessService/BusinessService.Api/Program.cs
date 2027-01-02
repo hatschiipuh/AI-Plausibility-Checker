@@ -221,6 +221,10 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+
+    // Only the local launch profiles offer HTTPS. In a deployment the reverse proxy terminates TLS
+    // and redirects.
+    app.UseHttpsRedirection();
 }
 
 if (reverseProxySettings.TrustForwardedHeaders)
@@ -233,8 +237,6 @@ app.UseAuthorization();
 
 // After the authentication, because the validation policy is keyed by the user of the token.
 app.UseRateLimiter();
-
-app.UseHttpsRedirection();
 
 app.MapControllers();
 
