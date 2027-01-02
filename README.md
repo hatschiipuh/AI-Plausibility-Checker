@@ -6,7 +6,7 @@ A small end-to-end web application showcasing microservice architecture and LLM 
 
 ## About this project
 
-This is a **showcase project** demonstrating practical patterns for microservice architecture and LLM integration in a small, end-to-end system — authentication, service-to-service communication, Docker Compose orchestration, and calling an external LLM API (Perplexity) from a backend service. The use case: users provide a question and an answer, and the system iteratively evaluates via LLM (Perplexity) how plausible/consistent the answer is, returning a score and an explanation. The "plausibility checking" domain itself is intentionally simple; it mainly serves as a concrete, testable example to demonstrate these patterns.
+This is a **showcase project** demonstrating practical patterns for microservice architecture and LLM integration in a small, end-to-end system — authentication, service-to-service communication, Docker Compose orchestration, and calling an external LLM API (Perplexity) from a backend service. The use case: users provide a question and an answer, and the system iteratively evaluates via LLM (Perplexity) how plausible/consistent the answer is, returning a score and an explanation. The score rates plausibility, from 0 (implausible) to 1 (highly plausible). It does not say whether the answer is true: the LLM cannot verify the facts. The "plausibility checking" domain itself is intentionally simple; it mainly serves as a concrete, testable example to demonstrate these patterns.
 
 Across steps and validations, the system also keeps a claim memory per user (retrieval-augmented scoring): factual claims are extracted from the user's answers, stored with embeddings in `ClaimMemoryService`, and related earlier claims are retrieved and passed to the LLM, which judges whether a new claim is the same, consistent, contradictory, an update, or unrelated.
 
@@ -43,13 +43,13 @@ Claim texts and the original answers they were extracted from, including permitt
 
 ## Docker Compose
 
-Docker Engine with the Compose v2 plugin is required. Create the local environment file from the example and replace all placeholder values before starting the stack:
+Docker Engine with the Compose v2 plugin is required. Create the local environment file from the example:
 
 ```bash
 cp .env.example .env
 ```
 
-The `.env` file is ignored by Git and must not be committed. It holds four values:
+The `.env` file is ignored by Git and must not be committed. It holds four values, which are empty in the example. Compose refuses to start until all of them are filled in, so the stack never runs with a key that is published in this repository:
 
 | Variable | Used by | Value |
 |---|---|---|
@@ -154,6 +154,8 @@ npm start
 Opens at `http://localhost:4200`. Requests to `/api` are forwarded via the dev proxy (`proxy.conf.json`) to `BusinessService` (`https://localhost:5030`).
 
 State that several components share lives in `AuthService` as signals. `AppComponent` keeps the state of the validation flow in plain fields and marks itself for change detection after each asynchronous change.
+
+The ID of the open validation is part of the URL (`?validation=<id>`). After a reload, or a new login when the session has expired, the page loads that validation again, including its history and an open follow-up question. Signing out removes the ID. The ID grants no access: `BusinessService` returns a validation only to its owner.
 
 The access token is kept in `localStorage`. A `401` for a request that carried it ends the session: the token is removed and the page says that the session has expired. Any other failure while the stored login is restored on page load, for example while `BusinessService` is down, keeps the token; the page then offers to try again.
 

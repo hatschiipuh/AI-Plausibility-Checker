@@ -1,6 +1,7 @@
 import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 import { AuthService, SessionNotice } from './auth.service';
@@ -43,6 +44,7 @@ describe('App', () => {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
+        provideRouter([]),
         {
           provide: BusinessServiceClient,
           useValue: { createValidation, validateStep, getValidationDetails },
@@ -425,4 +427,198 @@ describe('App', () => {
     expect(getValidationDetails).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('mat-progress-bar')).toBeNull();
   });
+
+  it('shows the whole explanation of every step in the history', () => {
+    const explanation = 'A long explanation. '.repeat(40).trim();
+    mockStoredValidation([
+      new ValidationStepModel({
+        id: 'initial-step-id',
+        inquiry: 'Question?',
+        userAnswer: 'Initial answer',
+        score: 0.4,
+        aiExplanation: explanation,
+        isFinal: true,
+      }),
+    ]);
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep.mockReturnValue(of(new ValidateStepResponse({ isCompleted: true, score: 0.4 })));
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    fixture.detectChanges();
+
+    const step = fixture.nativeElement.querySelector('.step-list li') as HTMLElement;
+    expect(step.textContent).toContain(explanation);
+    expect(step.textContent).toContain('Score: 0.40');
+    // Lines of a Material list cut their text off after one line.
+    expect(fixture.nativeElement.querySelector('mat-list-item')).toBeNull();
+  });
+
+  describe('with the ID of a validation in the URL', () => {
+    const scoredStep = () =>
+      new ValidationStepModel({
+        id: 'initial-step-id',
+        inquiry: 'Question?',
+        userAnswer: 'Initial answer',
+        score: 0.4,
+        aiExplanation: 'Too vague.',
+      });
+
+    it('writes the ID of a new validation to the URL without loading it again', async () => {
+      createValidation.mockReturnValue(of(createdValidation()));
+      validateStep.mockReturnValue(new Subject<ValidateStepResponse>());
+      app.question = 'Question?';
+      app.initialAnswer = 'Initial answer';
+
+      app.onCreateValidation();
+      await settle();
+
+      expect(TestBed.inject(Router).url).toBe('/?validation=validation-id');
+      expect(getValidationDetails).not.toHaveBeenCalled();
+    });
+
+    it('restores the validation with its open follow-up question', async () => {
+      mockStoredValidation([
+        scoredStep(),
+        new ValidationStepModel({ id: 'follow-up-step-id', inquiry: 'Where exactly?' }),
+      ]);
+      const dialogClosed = new Subject<{ userAnswer: string } | undefined>();
+      openDialog.mockReturnValue({ afterClosed: () => dialogClosed.asObservable() });
+      validateStep.mockReturnValue(new Subject<ValidateStepResponse>());
+
+      await navigateTo('/?validation=validation-id');
+
+      expect(getValidationDetails).toHaveBeenCalledExactlyOnceWith('validation-id');
+      expect(app.question).toBe('Question?');
+      expect(app.initialAnswer).toBe('Initial answer');
+      expect(app.lastScore).toBe(0.4);
+      expect(app.lastExplanation).toBe('Too vague.');
+      expect(openDialog.mock.lastCall?.[1].data).toEqual({ inquiry: 'Where exactly?' });
+
+      dialogClosed.next({ userAnswer: 'Berlin' });
+
+      const [validationId, request] = validateStep.mock.calls[0];
+      expect(validationId).toBe('validation-id');
+      expect(request?.stepId).toBe('follow-up-step-id');
+      expect(request?.userAnswer).toBe('Berlin');
+    });
+
+    it('offers to score an answer that was stored but not scored', async () => {
+      mockStoredValidation([
+        new ValidationStepModel({
+          id: 'initial-step-id',
+          inquiry: 'Question?',
+          userAnswer: 'Initial answer',
+        }),
+      ]);
+      validateStep.mockReturnValue(new Subject<ValidateStepResponse>());
+
+      await navigateTo('/?validation=validation-id');
+
+      expect(alertText()).toContain('has not been scored yet');
+      expect(openDialog).not.toHaveBeenCalled();
+      (fixture.nativeElement.querySelector('.request-error button') as HTMLButtonElement).click();
+
+      const [validationId, request] = validateStep.mock.calls[0];
+      expect(validationId).toBe('validation-id');
+      expect(request?.stepId).toBe('initial-step-id');
+      // The server rejects an answer for a step that already contains one.
+      expect(request?.userAnswer).toBeUndefined();
+    });
+
+    it.each([400, 404])('reports an unknown validation and removes its ID (%i)', async (status) => {
+      getValidationDetails.mockReturnValue(
+        throwError(() => new SwaggerException('Not found', status, '', {}, null)),
+      );
+
+      await navigateTo('/?validation=unknown-id');
+
+      expect(alertText()).toContain('This validation was not found in your account.');
+      expect(fixture.nativeElement.querySelector('.request-error button')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/');
+      expect(getValidationDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the ID and offers to reload when the validation could not be loaded', async () => {
+      getValidationDetails.mockReturnValue(throwError(() => new Error('Network unavailable')));
+
+      await navigateTo('/?validation=validation-id');
+
+      expect(alertText()).toContain('The history could not be loaded');
+      expect(TestBed.inject(Router).url).toBe('/?validation=validation-id');
+    });
+
+    it('waits for the login before it loads the validation', async () => {
+      const user = currentUser();
+      currentUser.set(undefined);
+      await settle();
+      mockStoredValidation([scoredStep()]);
+
+      await navigateTo('/?validation=validation-id');
+      expect(getValidationDetails).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/?validation=validation-id');
+
+      currentUser.set(user);
+      await settle();
+      expect(getValidationDetails).toHaveBeenCalledExactlyOnceWith('validation-id');
+    });
+
+    it('returns to the validation after an expired session', async () => {
+      const user = currentUser();
+      mockStoredValidation([scoredStep()]);
+      await navigateTo('/?validation=validation-id');
+
+      currentUser.set(undefined);
+      sessionNotice.set('expired');
+      await settle();
+      expect(app.question).toBe('');
+
+      currentUser.set(user);
+      sessionNotice.set(undefined);
+      await settle();
+      expect(getValidationDetails).toHaveBeenCalledTimes(2);
+      expect(app.question).toBe('Question?');
+    });
+
+    it('removes the ID when the user signs out', async () => {
+      mockStoredValidation([scoredStep()]);
+      await navigateTo('/?validation=validation-id');
+
+      currentUser.set(undefined);
+      await settle();
+
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+  });
+
+  function mockStoredValidation(steps: ValidationStepModel[]): void {
+    getValidationDetails.mockReturnValue(
+      of(
+        new ValidationDetailsModel({
+          id: 'validation-id',
+          question: 'Question?',
+          initialAnswer: 'Initial answer',
+          isCompleted: false,
+          steps,
+        }),
+      ),
+    );
+  }
+
+  async function navigateTo(url: string): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl(url);
+    await settle();
+  }
+
+  // Runs the effects and waits for the navigation that they start.
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function alertText(): string | null | undefined {
+    return fixture.nativeElement.querySelector('[role="alert"]')?.textContent;
+  }
 });
