@@ -39,7 +39,7 @@ Claim texts and the original answers they were extracted from, including permitt
 
 - .NET 10 SDK
 - Node.js + npm
-- (optional) `dotnet-ef` CLI tool for migrations
+- (optional) `dotnet-ef` CLI tool for migrations, version 10.0.4 or later (`dotnet tool update --global dotnet-ef`). On Linux and macOS, 10.0.2 and 10.0.3 create directories with a literal backslash in their name (`bin\Debug`), which can break later builds.
 
 ## Docker Compose
 
@@ -179,7 +179,7 @@ The backend suites contain unit tests and integration tests. The integration tes
 
 All four test suites are also automated in the CI pipeline (`.github/workflows/ci.yml`) and run on every push/PR against `main`. The pipeline also checks the formatting of `ClientApp`, builds the Docker images, and starts the Compose stack to check that the page and the API answer.
 
-Dependabot (`.github/dependabot.yml`) opens pull requests for outdated NuGet and npm packages, Docker base images, and GitHub Actions once a week. Major versions of .NET, Node, and Angular, and every NSwag version, are left out because they need manual steps; check them by hand from time to time.
+Dependabot (`.github/dependabot.yml`) opens pull requests for outdated NuGet and npm packages, Docker base images, and GitHub Actions once a week. Test packages, minor and patch updates, and major updates arrive in separate pull requests, each covering all services. Major versions of .NET, Node, and Angular, and every NSwag version, are left out because they need manual steps; check them by hand from time to time.
 
 ## Authentication
 
@@ -198,7 +198,9 @@ Registration and login are protected in three ways:
 - **Rate limit:** `register` and `login` share a budget of 10 attempts per client address and minute (`AuthRateLimit:PermitLimit`, `AuthRateLimit:WindowSeconds`). Further attempts get `429` with a `Retry-After` header. The limit slows down password guessing and mass registration; it is kept in memory, so it does not span several instances or survive a restart.
 - **Deleted accounts:** each authenticated request checks that the account of the token still exists. The token of a deleted account gets `401` at once instead of staying valid until it expires.
 
-**Known limitation:** an outsider can find out whether an email has an account. `register` answers `409` for an email that is already taken, and `login` answers faster for an unknown email, because it checks a password hash only when the account exists; the error message itself is the same in both cases. The rate limit slows such attempts down but does not prevent them. Closing the gap would require registration to confirm every email by mail and `login` to check a dummy hash for unknown accounts, which this showcase leaves out.
+**Known limitations:** signing out removes the token only from the browser. The service does not keep a list of revoked tokens, so a token that was copied before stays valid until it expires, at most 120 minutes after the login (`Jwt:ExpirationMinutes`), or until its account is deleted. The token is kept in `localStorage`, where a script injected into the page could read it; the Content Security Policy is the protection against that. A production system would use short-lived access tokens with a refresh token in an `HttpOnly` cookie.
+
+An outsider can find out whether an email has an account. `register` answers `409` for an email that is already taken, and `login` answers faster for an unknown email, because it checks a password hash only when the account exists; the error message itself is the same in both cases. The rate limit slows such attempts down but does not prevent them. Closing the gap would require registration to confirm every email by mail and `login` to check a dummy hash for unknown accounts, which this showcase leaves out.
 
 The rate limit of `register` and `login` needs the address of the client. Behind a reverse proxy that is the address the proxy forwards in `X-Forwarded-For`, and `BusinessService` uses it only when `ReverseProxy:TrustForwardedHeaders` is `true`, as in the Compose setup. The setting is safe only while the proxy is the sole way to reach the service: a client that reaches it directly could send any address in the header and get a fresh budget each time. It is therefore `false` by default, and the Compose setup does not publish the port of `BusinessService`.
 

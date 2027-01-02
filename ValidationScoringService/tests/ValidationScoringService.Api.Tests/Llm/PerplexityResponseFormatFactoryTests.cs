@@ -36,6 +36,10 @@ public sealed class PerplexityResponseFormatFactoryTests
             1,
             schema.GetProperty("properties").GetProperty("score").GetProperty("maximum").GetDouble());
 
+        Assert.Equal(
+            ValidationInputLimits.MaximumExplanationCharacters,
+            schema.GetProperty("properties").GetProperty("explanation").GetProperty("maxLength").GetInt32());
+
         var nextInquiryTypes = schema
             .GetProperty("properties")
             .GetProperty("nextInquiry")

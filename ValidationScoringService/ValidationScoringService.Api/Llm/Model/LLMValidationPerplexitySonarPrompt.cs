@@ -2,7 +2,6 @@ namespace ValidationScoringService.Api.Llm.Model;
 
 public sealed record LLMValidationPerplexitySonarPrompt
 {
-    public const string SYSTEMROLE = "system";
     public const string USERROLE = "user";
     public const string SYSTEMTASK = """
         You are an AI model that evaluates the quality of answers to validation questions.

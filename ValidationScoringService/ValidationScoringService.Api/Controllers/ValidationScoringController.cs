@@ -59,9 +59,5 @@ public sealed class ValidationScoringController : ControllerBase
         {
             return StatusCode(StatusCodes.Status504GatewayTimeout, ex.Message);
         }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
     }
 }

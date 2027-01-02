@@ -103,7 +103,6 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseHttpsRedirection();
 app.MapControllers();
 
 // Reports only that the service itself runs. A neighbouring service or the LLM provider that is

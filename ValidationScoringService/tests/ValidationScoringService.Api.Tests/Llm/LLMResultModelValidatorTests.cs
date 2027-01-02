@@ -82,6 +82,33 @@ public sealed class LLMResultModelValidatorTests
     }
 
     [Fact]
+    public void Validate_WithExplanationAtTheLimit_ReturnsResult()
+    {
+        var result = new LLMResultModel
+        {
+            Score = 0.5,
+            Explanation = new string('a', ValidationInputLimits.MaximumExplanationCharacters),
+            IsFinal = true
+        };
+
+        Assert.Same(result, LLMResultModelValidator.Validate(result));
+    }
+
+    [Fact]
+    public void Validate_WithOverlongExplanation_ThrowsLLMResponseException()
+    {
+        var result = new LLMResultModel
+        {
+            Score = 0.5,
+            Explanation = new string('a', ValidationInputLimits.MaximumExplanationCharacters + 1),
+            IsFinal = true
+        };
+
+        Assert.Throws<LLMResponseException>(
+            () => LLMResultModelValidator.Validate(result));
+    }
+
+    [Fact]
     public void Validate_WithNonFinalResultWithoutNextInquiry_ThrowsLLMResponseException()
     {
         var result = new LLMResultModel
