@@ -107,6 +107,25 @@ public sealed class LLMValidationPerplexityPromptToAgentRequestMapperTests
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Map_AsksForPlausibilityInsteadOfTruth(bool withClaims)
+    {
+        var request = Map(withClaims);
+
+        var score = Assert.Single(request.Instructions.Split('\n'), line => line.StartsWith("- score:", StringComparison.Ordinal));
+        Assert.Contains("0.0 means implausible", score);
+        Assert.Contains("1.0 means highly plausible", score);
+        Assert.Contains("never state or imply that the user is lying or telling the truth", request.Instructions);
+
+        // The output has one score. Terms of another scale would leave its direction open.
+        Assert.All(
+            new[] { "a lie", "truth.", "credib", "risk" },
+            term => Assert.DoesNotContain(term, score + LLMValidationPerplexitySonarPrompt.PAIRJUDGMENTRULES
+                + string.Concat(LLMValidationPerplexitySonarPrompt.HINTS), StringComparison.OrdinalIgnoreCase));
+    }
+
     private static PerplexityAgentRequest Map(bool withClaims)
     {
         var request = AiScoreStepRequestBuilder.CreateValidRequest();
