@@ -33,24 +33,4 @@ public sealed class ValidationMapperTests
 
         Assert.Null(ValidationMapper.ToModel(validation).PendingStepId);
     }
-
-    [Fact]
-    public void ProjectToListItemModels_MapsListFields()
-    {
-        var validation = new Validation
-        {
-            Id = Guid.NewGuid(),
-            Question = "Question?",
-            InitialAnswer = "Answer",
-            IsCompleted = true,
-            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-        };
-
-        var item = Assert.Single(new[] { validation }.AsQueryable().ProjectToListItemModels());
-
-        Assert.Equal(validation.Id, item.Id);
-        Assert.Equal(validation.Question, item.Question);
-        Assert.True(item.IsCompleted);
-        Assert.Equal(validation.CreatedAt, item.CreatedAt);
-    }
 }

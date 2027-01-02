@@ -72,6 +72,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 }).AddScheme<AuthenticationSchemeOptions, AdminApiKeyAuthenticationHandler>(
     AdminApiKeyAuthenticationHandler.SchemeName, null);
 builder.Services.AddAuthorization();
+builder.Services.AddHealthChecks();
 builder.Services.AddDbContext<ClaimMemoryDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("ClaimMemory") ?? "Data Source=claimmemory.db"));
 builder.Services.AddHttpClient<IEmbeddingClient, EmbeddingPerplexityClient>((services, client) =>
@@ -104,4 +105,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseHttpsRedirection();
 app.MapControllers();
+
+// Reports only that the service itself runs. A neighbouring service or the LLM provider that is
+// down must not mark this one as unhealthy.
+app.MapHealthChecks("/health");
+
 app.Run();

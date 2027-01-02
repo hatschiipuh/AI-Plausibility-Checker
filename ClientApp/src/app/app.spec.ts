@@ -185,6 +185,26 @@ describe('App', () => {
     expect(retryButton.textContent).toContain('Retry scoring');
   });
 
+  it('reports a reached request limit and allows retry', () => {
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep.mockReturnValue(
+      throwError(() => new SwaggerException('Too Many Requests', 429, '', {}, null)),
+    );
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+
+    app.onCreateValidation();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'You have reached the limit for validations',
+    );
+    const retryButton = fixture.nativeElement.querySelector(
+      '.request-error button',
+    ) as HTMLButtonElement;
+    expect(retryButton.textContent).toContain('Retry scoring');
+  });
+
   it('reports an incomplete create response without scoring', () => {
     createValidation.mockReturnValue(of(new ValidationModel({ id: 'validation-id' })));
     app.question = 'Question?';

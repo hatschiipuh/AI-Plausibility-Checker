@@ -6,7 +6,7 @@ import { AuthService } from './auth.service';
 import { authTokenInterceptor } from './auth-token.interceptor';
 
 describe('authTokenInterceptor', () => {
-  const validationsUrl = '/api/BusinessService/Validations/GetValidationsForUser';
+  const validationsUrl = '/api/BusinessService/Validations/GetValidationDetails';
   let accessToken: string | null;
   let expireSession: Mock<AuthService['expireSession']>;
 

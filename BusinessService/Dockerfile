@@ -26,4 +26,9 @@ EXPOSE 8080
 
 COPY --from=build /app/publish .
 
+# The database lives in /data. A new volume takes over the owner of this directory.
+RUN install -d -o $APP_UID -g $APP_UID /data
+
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "BusinessService.Api.dll"]

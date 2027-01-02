@@ -33,6 +33,10 @@ public sealed class BusinessServiceApp : WebApplicationFactory<Program>
     // the way of tests that are not about it.
     public int AuthPermitLimit { get; init; } = 1_000;
 
+    // Requests per user and hour that create a validation or score a step. The default keeps the
+    // limit out of the way of tests that are not about it.
+    public int ValidationPermitLimit { get; init; } = 1_000;
+
     // Whether the service takes the client address from X-Forwarded-For, as behind the reverse proxy.
     public bool TrustForwardedHeaders { get; init; }
 
@@ -71,6 +75,7 @@ public sealed class BusinessServiceApp : WebApplicationFactory<Program>
             ["ValidationScoringService:BaseUrl"] = "http://validation-scoring.test",
             ["ClaimMemoryService:BaseUrl"] = "http://claim-memory.test",
             ["AuthRateLimit:PermitLimit"] = AuthPermitLimit.ToString(CultureInfo.InvariantCulture),
+            ["ValidationRateLimit:PermitLimit"] = ValidationPermitLimit.ToString(CultureInfo.InvariantCulture),
             ["ReverseProxy:TrustForwardedHeaders"] = TrustForwardedHeaders.ToString()
         };
         if (ConfiguredScoringServiceApiKey is not null)

@@ -37,15 +37,17 @@ You are working on the ASP.NET Core backend services of this repository.
   4. A dedicated conflict exception such as `ConflictException` or `ClaimConflictException` to 409.
   5. Invalid LLM output (`LLMResponseException`) and failures of downstream services (`HttpRequestException`, generated client exceptions) to 502.
   6. A timeout of a downstream call to 504: a `TimeoutException` from the service's own clients, the timeout of an `HttpClient` behind a generated client, and a 504 answered by a downstream service.
+- Order time limits from the inside out, as the table in the "Resilience" section of `README.md` shows. When you change a limit or add a downstream call, check the limits around it, including `proxy_read_timeout` in `ClientApp/nginx.conf`.
 - Store timestamps in UTC as `DateTime`. The `UtcDateTimeConverter` of each `DbContext` restores the UTC kind that SQLite drops, so that JSON carries the `Z` marker.
 - Do not catch or map `InvalidOperationException`. It signals a programming error and ends as 500.
 
 ## Authentication
-- Every controller requires authorization. Only `register` and `login` in `AuthController` allow anonymous calls.
+- Every controller requires authorization. Only `register` and `login` in `AuthController` allow anonymous calls. Outside the controllers, only `/health` is anonymous; it reports the service itself and must not call other services or the LLM provider.
 - `BusinessService` and `ClaimMemoryService` validate the user's JWT. `BusinessService` passes the token on to `ClaimMemoryService`, which separates the claims per user.
 - `ValidationScoringService` keeps no user data and authenticates the calling service instead: `BusinessService` sends the shared service key in the `X-Api-Key` header (`ValidationScoringService:ApiKey` there, `ServiceAuth:ApiKey` in the scoring service).
 - `register` and `login` carry the rate limit policy `AuthRateLimitSettings.PolicyName`. Add it to every new endpoint that accepts credentials without a token.
-- The rate limit is keyed by the client address. `BusinessService` reads `X-Forwarded-For` only when `ReverseProxy:TrustForwardedHeaders` is set, which is safe only while the reverse proxy is the sole way to reach the service. Do not publish its port in `docker-compose.yml`.
+- Endpoints that create validations or cause LLM calls carry the policy `ValidationRateLimitSettings.PolicyName`, which is keyed by the user of the JWT. `UseRateLimiter` must therefore stay after `UseAuthentication`.
+- The rate limit of `register` and `login` is keyed by the client address. `BusinessService` reads `X-Forwarded-For` only when `ReverseProxy:TrustForwardedHeaders` is set, which is safe only while the reverse proxy is the sole way to reach the service. Do not publish its port in `docker-compose.yml`.
 - `AccountJwtBearerEvents` rejects the token of an account that no longer exists. Do not rely on the expiry of a token to end access.
 - Limit the length of every string that a request accepts. Keep the limits of the auth requests in `AuthInputLimits`, and check them in the manager as well, because the attributes on the contract only apply to HTTP requests.
 - Keys and signing keys are required settings that are validated on start. Never put them into `appsettings.json`, and compare a supplied key in constant time as `ServiceApiKeyAuthenticationHandler` does.

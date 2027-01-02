@@ -14,4 +14,10 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app/publish .
+
+# The database lives in /data. A new volume takes over the owner of this directory.
+RUN install -d -o $APP_UID -g $APP_UID /data
+
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "ClaimMemoryService.Api.dll"]

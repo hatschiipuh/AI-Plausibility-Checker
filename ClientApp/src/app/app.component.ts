@@ -345,6 +345,10 @@ export class AppComponent {
         return 'This step was already scored or the validation is completed. Reload the history to see the current state.';
       }
 
+      if (error.status === 429) {
+        return 'You have reached the limit for validations. Your input is kept, so you can try again later.';
+      }
+
       if (error.status === 502) {
         return 'The scoring service is currently unavailable. Your input is kept, so you can try again.';
       }
