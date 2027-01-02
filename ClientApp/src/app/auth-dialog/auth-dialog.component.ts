@@ -7,14 +7,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
+import { AUTH_INPUT_LIMITS } from '../auth-input-limits';
 import { AuthService } from '../auth.service';
 import { LoginRequest, RegisterRequest } from '../api/business-service-client';
-
-// These limits mirror AuthInputLimits of the BusinessService, which enforces them.
-const maximumEmailCharacters = 254;
-const maximumDisplayNameCharacters = 100;
-const minimumPasswordCharacters = 8;
-const maximumPasswordCharacters = 128;
 
 @Component({
   selector: 'app-auth-dialog',
@@ -39,27 +34,42 @@ export class AuthDialogComponent {
 
   readonly isLoading = this.authService.isLoading;
   readonly errorMessage = this.authService.errorMessage;
+  readonly inputLimits = AUTH_INPUT_LIMITS;
 
   readonly loginForm = this.formBuilder.nonNullable.group({
     email: [
       '',
-      [Validators.required, Validators.email, Validators.maxLength(maximumEmailCharacters)],
+      [
+        Validators.required,
+        Validators.email,
+        Validators.maxLength(AUTH_INPUT_LIMITS.maximumEmailCharacters),
+      ],
     ],
-    password: ['', [Validators.required, Validators.maxLength(maximumPasswordCharacters)]],
+    password: [
+      '',
+      [Validators.required, Validators.maxLength(AUTH_INPUT_LIMITS.maximumPasswordCharacters)],
+    ],
   });
 
   readonly registerForm = this.formBuilder.nonNullable.group({
-    displayName: ['', [Validators.required, Validators.maxLength(maximumDisplayNameCharacters)]],
+    displayName: [
+      '',
+      [Validators.required, Validators.maxLength(AUTH_INPUT_LIMITS.maximumDisplayNameCharacters)],
+    ],
     email: [
       '',
-      [Validators.required, Validators.email, Validators.maxLength(maximumEmailCharacters)],
+      [
+        Validators.required,
+        Validators.email,
+        Validators.maxLength(AUTH_INPUT_LIMITS.maximumEmailCharacters),
+      ],
     ],
     password: [
       '',
       [
         Validators.required,
-        Validators.minLength(minimumPasswordCharacters),
-        Validators.maxLength(maximumPasswordCharacters),
+        Validators.minLength(AUTH_INPUT_LIMITS.minimumPasswordCharacters),
+        Validators.maxLength(AUTH_INPUT_LIMITS.maximumPasswordCharacters),
       ],
     ],
   });
