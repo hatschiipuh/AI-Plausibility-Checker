@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { finalize } from 'rxjs';
 import {
   AuthResponse,
   BusinessServiceClient,
@@ -11,6 +12,12 @@ import {
 const accessTokenStorageKey = 'accessToken';
 
 /**
+ * Why nobody is signed in although a login is stored or was stored until now:
+ * the server rejected the token, or the server could not be asked.
+ */
+export type SessionNotice = 'expired' | 'unavailable';
+
+/**
  * Centralizes authentication state (current user, access token persistence)
  * and the register/login/logout/delete-account flows.
  */
@@ -21,28 +28,53 @@ export class AuthService {
   private readonly currentUserSignal = signal<UserModel | undefined>(undefined);
   private readonly errorMessageSignal = signal<string | undefined>(undefined);
   private readonly isLoadingSignal = signal(false);
+  private readonly sessionNoticeSignal = signal<SessionNotice | undefined>(undefined);
+  private readonly isRestoringSessionSignal = signal(false);
 
   readonly currentUser = this.currentUserSignal.asReadonly();
   readonly isAuthenticated = computed(() => !!this.currentUserSignal());
   readonly errorMessage = this.errorMessageSignal.asReadonly();
   readonly isLoading = this.isLoadingSignal.asReadonly();
+  readonly sessionNotice = this.sessionNoticeSignal.asReadonly();
+  readonly isRestoringSession = this.isRestoringSessionSignal.asReadonly();
+
+  getAccessToken(): string | null {
+    return localStorage.getItem(accessTokenStorageKey);
+  }
 
   restoreSession(): void {
-    const accessToken = localStorage.getItem(accessTokenStorageKey);
-    if (!accessToken) {
+    if (!this.getAccessToken() || this.isRestoringSessionSignal()) {
       return;
     }
 
-    this.client.meGET().subscribe({
-      next: (user) => {
-        this.currentUserSignal.set(user);
-        this.errorMessageSignal.set(undefined);
-      },
-      error: () => {
-        localStorage.removeItem(accessTokenStorageKey);
-        this.currentUserSignal.set(undefined);
-      },
-    });
+    this.isRestoringSessionSignal.set(true);
+    this.client
+      .meGET()
+      .pipe(finalize(() => this.isRestoringSessionSignal.set(false)))
+      .subscribe({
+        next: (user) => {
+          this.currentUserSignal.set(user);
+          this.errorMessageSignal.set(undefined);
+          this.sessionNoticeSignal.set(undefined);
+        },
+        error: (error: unknown) => {
+          if (error instanceof SwaggerException && error.status === 401) {
+            this.expireSession();
+            return;
+          }
+
+          // Any other failure says nothing about the token, for example when the server is down.
+          // The token is kept, so that the session can be restored later.
+          this.sessionNoticeSignal.set('unavailable');
+        },
+      });
+  }
+
+  /** Ends the session because the server no longer accepts the access token. */
+  expireSession(): void {
+    localStorage.removeItem(accessTokenStorageKey);
+    this.currentUserSignal.set(undefined);
+    this.sessionNoticeSignal.set('expired');
   }
 
   register(request: RegisterRequest, onSuccess: () => void): void {
@@ -83,6 +115,7 @@ export class AuthService {
     localStorage.removeItem(accessTokenStorageKey);
     this.currentUserSignal.set(undefined);
     this.errorMessageSignal.set(undefined);
+    this.sessionNoticeSignal.set(undefined);
   }
 
   deleteAccount(onSuccess: () => void): void {
@@ -93,6 +126,7 @@ export class AuthService {
         localStorage.removeItem(accessTokenStorageKey);
         this.currentUserSignal.set(undefined);
         this.errorMessageSignal.set(undefined);
+        this.sessionNoticeSignal.set(undefined);
         this.isLoadingSignal.set(false);
         onSuccess();
       },
@@ -116,6 +150,7 @@ export class AuthService {
     localStorage.setItem(accessTokenStorageKey, response.accessToken);
     this.currentUserSignal.set(response.user);
     this.errorMessageSignal.set(undefined);
+    this.sessionNoticeSignal.set(undefined);
   }
 
   private handleAuthError(error: unknown, fallback: string): void {

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   effect,
   inject,
 } from '@angular/core';
@@ -94,6 +95,24 @@ export class AppComponent {
     return this.retryAction?.kind === 'step' && !this.isValidating;
   }
 
+  // Signing out clears the page, so the reason is shown apart from the request errors.
+  protected readonly sessionNoticeMessage = computed(() => {
+    switch (this.authService.sessionNotice()) {
+      case 'expired':
+        return 'Your session has expired. Please log in again.';
+      case 'unavailable':
+        return 'The server could not be reached, so your login could not be restored.';
+      default:
+        return undefined;
+    }
+  });
+
+  // A request can still be on its way when the session ends. Its answer belongs to a page that
+  // is already cleared and must not fill it again.
+  private get isSignedOut(): boolean {
+    return !this.authService.isAuthenticated();
+  }
+
   protected get canRetryDetails(): boolean {
     return this.retryAction?.kind === 'details' && !this.isLoadingDetails;
   }
@@ -137,6 +156,10 @@ export class AppComponent {
       )
       .subscribe({
         next: (validation) => {
+          if (this.isSignedOut) {
+            return;
+          }
+
           if (!validation.id || !validation.pendingStepId) {
             this.errorMessage =
               'The validation could not be started because the server response is incomplete.';
@@ -156,6 +179,10 @@ export class AppComponent {
           this.changeDetectorRef.markForCheck();
         },
         error: (error: unknown) => {
+          if (this.isSignedOut) {
+            return;
+          }
+
           this.errorMessage = this.getRequestErrorMessage(
             error,
             'The validation could not be created. Please check your connection and try again.',
@@ -190,9 +217,17 @@ export class AppComponent {
       )
       .subscribe({
         next: (response) => {
+          if (this.isSignedOut) {
+            return;
+          }
+
           this.handleValidateStepResponse(response);
         },
         error: (error: unknown) => {
+          if (this.isSignedOut) {
+            return;
+          }
+
           this.errorMessage = this.getRequestErrorMessage(
             error,
             'The answer could not be scored. Your input is kept, so you can try again.',
@@ -262,6 +297,10 @@ export class AppComponent {
       )
       .subscribe({
         next: (details) => {
+          if (this.isSignedOut) {
+            return;
+          }
+
           this.validationDetails = details;
           this.steps = details.steps ?? [];
           this.isCompleted = details.isCompleted ?? false;
@@ -275,6 +314,10 @@ export class AppComponent {
           }
         },
         error: (error: unknown) => {
+          if (this.isSignedOut) {
+            return;
+          }
+
           this.errorMessage = this.getRequestErrorMessage(
             error,
             'The history could not be loaded. Please try again.',
@@ -296,10 +339,6 @@ export class AppComponent {
     if (error instanceof SwaggerException) {
       if (error.status === 400) {
         return 'The server rejected the request. Please check your input.';
-      }
-
-      if (error.status === 401) {
-        return 'Your session has expired. Please log in again.';
       }
 
       if (error.status === 409) {

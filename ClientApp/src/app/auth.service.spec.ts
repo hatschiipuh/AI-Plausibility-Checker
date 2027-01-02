@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
 import {
   AuthResponse,
@@ -71,7 +71,7 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(false);
   });
 
-  it('clears the stored access token when restoring the session fails', () => {
+  it('ends the session when the server rejects the stored access token', () => {
     localStorage.setItem(accessTokenStorageKey, 'stored-token');
     meGET.mockReturnValue(throwError(() => serverError(401)));
 
@@ -79,6 +79,68 @@ describe('AuthService', () => {
 
     expect(localStorage.getItem(accessTokenStorageKey)).toBeNull();
     expect(service.isAuthenticated()).toBe(false);
+    expect(service.sessionNotice()).toBe('expired');
+  });
+
+  it.each([0, 500, 502, 504])(
+    'keeps the stored access token when restoring the session fails with %i',
+    (status) => {
+      localStorage.setItem(accessTokenStorageKey, 'stored-token');
+      meGET.mockReturnValue(throwError(() => serverError(status)));
+
+      service.restoreSession();
+
+      // The failure says nothing about the token, so the login must survive a server outage.
+      expect(localStorage.getItem(accessTokenStorageKey)).toBe('stored-token');
+      expect(service.isAuthenticated()).toBe(false);
+      expect(service.sessionNotice()).toBe('unavailable');
+    },
+  );
+
+  it('restores the session on a later attempt after the server was unreachable', () => {
+    localStorage.setItem(accessTokenStorageKey, 'stored-token');
+    meGET.mockReturnValueOnce(throwError(() => serverError(0))).mockReturnValue(of(user));
+
+    service.restoreSession();
+    service.restoreSession();
+
+    expect(service.currentUser()).toEqual(user);
+    expect(service.sessionNotice()).toBeUndefined();
+    expect(service.isRestoringSession()).toBe(false);
+  });
+
+  it('does not start a second attempt while the session is being restored', () => {
+    localStorage.setItem(accessTokenStorageKey, 'stored-token');
+    const pending = new Subject<UserModel>();
+    meGET.mockReturnValue(pending);
+
+    service.restoreSession();
+    service.restoreSession();
+
+    expect(meGET).toHaveBeenCalledTimes(1);
+    expect(service.isRestoringSession()).toBe(true);
+  });
+
+  it('ends the session when the access token has expired', () => {
+    localStorage.setItem(accessTokenStorageKey, 'stored-token');
+    meGET.mockReturnValue(of(user));
+    service.restoreSession();
+
+    service.expireSession();
+
+    expect(localStorage.getItem(accessTokenStorageKey)).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+    expect(service.sessionNotice()).toBe('expired');
+  });
+
+  it('removes the session notice on the next login', () => {
+    service.expireSession();
+    login.mockReturnValue(of(new AuthResponse({ accessToken: 'new-token', user })));
+
+    service.login(new LoginRequest({ email, password: 'secret123' }), () => {});
+
+    expect(service.sessionNotice()).toBeUndefined();
+    expect(service.isAuthenticated()).toBe(true);
   });
 
   it('stores the access token and current user on successful login', () => {

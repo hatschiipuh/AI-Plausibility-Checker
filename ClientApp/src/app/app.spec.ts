@@ -1,14 +1,16 @@
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import { vi, type Mock } from 'vitest';
-import { AuthService } from './auth.service';
+import { AuthService, SessionNotice } from './auth.service';
 import {
   BusinessServiceClient,
   ValidationModel,
   ValidationDetailsModel,
   ValidationStepModel,
   SwaggerException,
+  UserModel,
   ValidateStepResponse,
 } from './api/business-service-client';
 import { App } from './app';
@@ -20,6 +22,9 @@ describe('App', () => {
   let validateStep: Mock<BusinessServiceClient['validateStep']>;
   let getValidationDetails: Mock<BusinessServiceClient['getValidationDetails']>;
   let openDialog: Mock;
+  let currentUser: WritableSignal<UserModel | undefined>;
+  let sessionNotice: WritableSignal<SessionNotice | undefined>;
+  let restoreSession: Mock;
 
   const createdValidation = () =>
     new ValidationModel({ id: 'validation-id', pendingStepId: 'initial-step-id' });
@@ -29,6 +34,11 @@ describe('App', () => {
     validateStep = vi.fn<BusinessServiceClient['validateStep']>();
     getValidationDetails = vi.fn<BusinessServiceClient['getValidationDetails']>();
     openDialog = vi.fn();
+    currentUser = signal<UserModel | undefined>(
+      new UserModel({ id: 'user-id', email: 'user@example.com', displayName: 'Test User' }),
+    );
+    sessionNotice = signal<SessionNotice | undefined>(undefined);
+    restoreSession = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -40,13 +50,11 @@ describe('App', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: () => ({
-              id: 'user-id',
-              email: 'user@example.com',
-              displayName: 'Test User',
-            }),
-            isAuthenticated: () => true,
-            restoreSession: vi.fn(),
+            currentUser,
+            isAuthenticated: computed(() => !!currentUser()),
+            sessionNotice,
+            isRestoringSession: signal(false),
+            restoreSession,
             logout: vi.fn(),
             deleteAccount: vi.fn(),
             clearError: vi.fn(),
@@ -334,5 +342,67 @@ describe('App', () => {
 
     expect(getValidationDetails).toHaveBeenCalledTimes(2);
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('signs the user out and says why when the server rejects the token', () => {
+    const pendingRequest = new Subject<ValidateStepResponse>();
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep.mockReturnValue(pendingRequest);
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+    app.onCreateValidation();
+
+    // The interceptor ends the session first. The generated client reports the failed request
+    // to the component later, after it has read the response body.
+    currentUser.set(undefined);
+    sessionNotice.set('expired');
+    fixture.detectChanges();
+    pendingRequest.error(new SwaggerException('Unauthorized', 401, '', {}, null));
+    fixture.detectChanges();
+
+    const alerts = fixture.nativeElement.querySelectorAll('[role="alert"]');
+    expect(alerts.length).toBe(1);
+    expect(alerts[0].textContent).toContain('Your session has expired. Please log in again.');
+    expect(fixture.nativeElement.querySelector('.request-error button')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Please log in to start a validation.');
+    expect(app.question).toBe('');
+  });
+
+  it('offers to restore the login again when the server could not be reached', () => {
+    currentUser.set(undefined);
+    sessionNotice.set('unavailable');
+    fixture.detectChanges();
+    const attempts = restoreSession.mock.calls.length;
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'The server could not be reached, so your login could not be restored.',
+    );
+    const retryButton = fixture.nativeElement.querySelector(
+      '.request-error button',
+    ) as HTMLButtonElement;
+    expect(retryButton.textContent).toContain('Try again');
+
+    retryButton.click();
+
+    expect(restoreSession).toHaveBeenCalledTimes(attempts + 1);
+  });
+
+  it('ignores the answer to a request that was sent before the user signed out', () => {
+    const pendingRequest = new Subject<ValidateStepResponse>();
+    createValidation.mockReturnValue(of(createdValidation()));
+    validateStep.mockReturnValue(pendingRequest);
+    app.question = 'Question?';
+    app.initialAnswer = 'Initial answer';
+    app.onCreateValidation();
+
+    currentUser.set(undefined);
+    fixture.detectChanges();
+    pendingRequest.next(new ValidateStepResponse({ isCompleted: true, score: 0.8 }));
+    pendingRequest.complete();
+    fixture.detectChanges();
+
+    expect(app.lastScore).toBeUndefined();
+    expect(getValidationDetails).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).toBeNull();
   });
 });
