@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   claim-memory-service:
     name: ClaimMemoryService (build & test)
@@ -86,8 +90,46 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check formatting
+        run: npx prettier --check "src/**/*.{ts,html,scss}"
+
       - name: Build
         run: npm run build
 
       - name: Test
         run: npm test -- --watch=false
+
+  docker-compose:
+    name: Docker Compose (build & start)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The placeholder values are enough to start the services. Nothing in this job calls Perplexity.
+      - name: Create the environment file
+        run: cp .env.example .env
+
+      - name: Validate the configuration
+        run: docker compose config --quiet
+
+      - name: Build the images
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up --detach --wait --wait-timeout 120
+
+      # The page comes from nginx. The 401 comes from BusinessService, so it proves the way through the proxy.
+      - name: Check the page and the API
+        run: |
+          check() {
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --retry 15 --retry-delay 2 --retry-connrefused "http://localhost:4200$1")
+            echo "$1 answered $status, expected $2"
+            test "$status" = "$2"
+          }
+          check / 200
+          check /api/Auth/me 401
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs

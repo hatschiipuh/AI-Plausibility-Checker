@@ -166,7 +166,9 @@ cd ClientApp && npm test
 
 The backend suites contain unit tests and integration tests. The integration tests host each service in memory, with a SQLite database created by the migrations where the service has one. They replace only the network to the neighbouring services and to Perplexity, so they cover authentication, the JSON contracts, the status codes, and the resilience pipeline.
 
-All four test suites are also automated in the CI pipeline (`.github/workflows/ci.yml`) and run on every push/PR against `main`.
+All four test suites are also automated in the CI pipeline (`.github/workflows/ci.yml`) and run on every push/PR against `main`. The pipeline also checks the formatting of `ClientApp`, builds the Docker images, and starts the Compose stack to check that the page and the API answer.
+
+Dependabot (`.github/dependabot.yml`) opens pull requests for outdated NuGet and npm packages, Docker base images, and GitHub Actions once a week. Major versions of .NET, Node, and Angular, and every NSwag version, are left out because they need manual steps; check them by hand from time to time.
 
 ## Authentication
 
