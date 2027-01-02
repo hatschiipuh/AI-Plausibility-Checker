@@ -1,0 +1,74 @@
+# Opens pull requests for outdated dependencies once a week. Minor and patch updates of an
+# ecosystem arrive together in one pull request, every major update in its own.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /BusinessService
+      - /ClaimMemoryService
+      - /ValidationScoringService
+    schedule:
+      interval: weekly
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The major version of these packages follows .NET itself, which is upgraded on purpose.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Bcl.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+
+  # The package.json files next to the generated C# clients contain only NSwag and are left out for
+  # the reason given below.
+  - package-ecosystem: npm
+    directory: /ClientApp
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # A new NSwag version changes the generated clients. Update it by hand in all three
+      # package.json files and regenerate the clients.
+      - dependency-name: nswag
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
+      # A major update of Angular needs the migrations of "ng update" and decides which TypeScript
+      # version is supported.
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directories:
+      - /BusinessService
+      - /ClaimMemoryService
+      - /ClientApp
+      - /ValidationScoringService
+    schedule:
+      interval: weekly
+    ignore:
+      # .NET and Node are upgraded on purpose, together with the projects and the CI workflow.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      # Odd minor versions of nginx are its mainline branch. The image follows the stable branch.
+      - dependency-name: nginx
+        versions: [">= 1.31, < 1.32"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
