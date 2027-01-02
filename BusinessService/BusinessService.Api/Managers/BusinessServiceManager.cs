@@ -82,25 +82,6 @@ public sealed class BusinessServiceManager : IBusinessServiceManager
         return ValidationMapper.ToModel(validation);
     }
 
-    public async Task<IReadOnlyList<ValidationListItemModel>> GetValidationsForCurrentUserAsync(Guid currentUserId, CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfEmpty(currentUserId);
-
-        var userExists = await dbContext.Users.AnyAsync(u => u.Id == currentUserId, cancellationToken).ConfigureAwait(false);
-        if (!userExists)
-        {
-            throw new KeyNotFoundException("User not found.");
-        }
-
-        var items = await dbContext.Validations
-            .Where(v => v.UserId == currentUserId)
-            .OrderByDescending(v => v.CreatedAt)
-            .ProjectToListItemModels()
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        return items;
-    }
-
     public async Task<ValidationDetailsModel> GetValidationDetailsAsync(Guid currentUserId, Guid validationId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfEmpty(validationId);

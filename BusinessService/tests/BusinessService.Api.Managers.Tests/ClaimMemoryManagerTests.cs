@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Managers;
 using BusinessService.Domain;
@@ -250,12 +251,41 @@ public sealed class ClaimMemoryManagerTests
         Assert.Equal("User lives in Berlin", Assert.Single(created!.Claims).Text);
     }
 
+    [Fact]
+    public async Task WritesAfterAScoredStepShareOneTimeLimit()
+    {
+        await using var dbContext = CreateDbContext();
+        var memory = new Mock<Memory.IClaimMemoryServiceClient>();
+        memory.Setup(client => client.SeenAsync(It.IsAny<Memory.SeenRequest>(), It.IsAny<CancellationToken>()))
+            .Returns<Memory.SeenRequest, CancellationToken>((_, token) => Task.Delay(Timeout.Infinite, token));
+        var manager = CreateManager(
+            dbContext, Mock.Of<Scoring.IValidationScoringServiceClient>(), memory.Object, timeoutSeconds: 1);
+        var context = new ClaimMemoryContext();
+        var judgments = new List<Scoring.VSClaimJudgmentModel>();
+        for (var index = 0; index < 5; index++)
+        {
+            var candidate = Candidate(0.9, Guid.NewGuid());
+            context.Claims.Add(Claim("User lives in Berlin"));
+            context.Candidates.Add([candidate]);
+            judgments.Add(new() { NewClaimIndex = index, CandidateId = candidate.Id, Verdict = Scoring.VSClaimVerdict.Same });
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        await manager.ApplyAsync(context, Guid.NewGuid(), Guid.NewGuid(),
+            new Scoring.VSScoreStepResponse { PairJudgments = judgments }, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        // With a limit per write, five writes that never answer would take five seconds.
+        Assert.InRange(stopwatch.Elapsed.TotalSeconds, 0.5, 3);
+    }
+
     private static List<Scoring.VSInquiryModel> FollowUp() =>
         [new Scoring.VSInquiryModel { Inquiry = "Inquiry", UserAnswer = "Answer" }];
 
     private static ClaimMemoryManager CreateManager(
-        BusinessDbContext dbContext, Scoring.IValidationScoringServiceClient scoring, Memory.IClaimMemoryServiceClient memory) =>
-        new(dbContext, scoring, memory, Options.Create(new ClaimMemorySettings()), NullLogger<ClaimMemoryManager>.Instance);
+        BusinessDbContext dbContext, Scoring.IValidationScoringServiceClient scoring, Memory.IClaimMemoryServiceClient memory,
+        int timeoutSeconds = 35) =>
+        new(dbContext, scoring, memory, Options.Create(new ClaimMemorySettings { TimeoutSeconds = timeoutSeconds }), NullLogger<ClaimMemoryManager>.Instance);
 
     private static Scoring.IValidationScoringServiceClient ExtractingScoringClient()
     {

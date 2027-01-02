@@ -73,6 +73,17 @@ docker compose up --build
 
 The application is then available at `http://localhost:4200`. None of the three backend services is published on a host port. The browser reaches `BusinessService` only through the nginx of `ClientApp` under `/api`, which is why `BusinessService` can trust the client address that nginx forwards; the ValidationScoringService and ClaimMemoryService are reachable only inside the Compose backend network. All three authenticate their callers, see [Authentication](#authentication). SQLite databases are stored in the named `business-data` and `claim-memory-data` volumes. `docker compose down` keeps the data; `docker compose down -v` removes the volumes and their data.
 
+Each backend service answers `GET /health` without authentication. The check covers only the service itself: it does not call the neighbouring services or Perplexity, so a failure there does not mark a healthy service as unhealthy, and it causes no costs. Compose uses it to start `BusinessService` after `ValidationScoringService`, and `ClientApp` after `BusinessService`. It does not wait for `ClaimMemoryService`, because the claim memory is optional. nginx forwards only `/api`, so the endpoint is not reachable from outside. Containers restart after a crash and when Docker starts, until they are stopped with `docker compose stop` or `down`.
+
+No container runs as root. The .NET services use the user `app` of the base image, and nginx uses the user `nginx` and listens on port 8080. The database volumes of a stack that was created before this change still belong to root, and the services cannot write to them. Either discard the data with `docker compose down -v`, or change the owner once:
+
+```bash
+docker compose down
+docker compose build
+docker compose run --rm --no-deps --user root --entrypoint chown business-service -R app:app /data
+docker compose run --rm --no-deps --user root --entrypoint chown claim-memory-service -R app:app /data
+```
+
 ## Setup & Run
 
 ### 1. BusinessService (port 5030/5031)
@@ -185,7 +196,11 @@ Registration and login are protected in three ways:
 - **Rate limit:** `register` and `login` share a budget of 10 attempts per client address and minute (`AuthRateLimit:PermitLimit`, `AuthRateLimit:WindowSeconds`). Further attempts get `429` with a `Retry-After` header. The limit slows down password guessing and mass registration; it is kept in memory, so it does not span several instances or survive a restart.
 - **Deleted accounts:** each authenticated request checks that the account of the token still exists. The token of a deleted account gets `401` at once instead of staying valid until it expires.
 
-The rate limit needs the address of the client. Behind a reverse proxy that is the address the proxy forwards in `X-Forwarded-For`, and `BusinessService` uses it only when `ReverseProxy:TrustForwardedHeaders` is `true`, as in the Compose setup. The setting is safe only while the proxy is the sole way to reach the service: a client that reaches it directly could send any address in the header and get a fresh budget each time. It is therefore `false` by default, and the Compose setup does not publish the port of `BusinessService`.
+**Known limitation:** an outsider can find out whether an email has an account. `register` answers `409` for an email that is already taken, and `login` answers faster for an unknown email, because it checks a password hash only when the account exists; the error message itself is the same in both cases. The rate limit slows such attempts down but does not prevent them. Closing the gap would require registration to confirm every email by mail and `login` to check a dummy hash for unknown accounts, which this showcase leaves out.
+
+The rate limit of `register` and `login` needs the address of the client. Behind a reverse proxy that is the address the proxy forwards in `X-Forwarded-For`, and `BusinessService` uses it only when `ReverseProxy:TrustForwardedHeaders` is `true`, as in the Compose setup. The setting is safe only while the proxy is the sole way to reach the service: a client that reaches it directly could send any address in the header and get a fresh budget each time. It is therefore `false` by default, and the Compose setup does not publish the port of `BusinessService`.
+
+A second rate limit bounds the LLM costs that one account can cause. `CreateValidation` and `ValidateStep` share a budget of 60 requests per user and hour (`ValidationRateLimit:PermitLimit`, `ValidationRateLimit:WindowSeconds`). It is keyed by the user of the JWT, counts every request including failed ones, and is kept in memory like the first one. It does not bound the total costs: registration is open, so someone with several accounts has several budgets.
 
 The two internal services authenticate their callers as well:
 
@@ -204,7 +219,7 @@ A validation is an ordered list of steps. Each step holds one inquiry and the us
 1. `POST CreateValidation` stores the question and the initial answer as the first, still unscored step and returns its ID as `pendingStepId`.
 2. `POST ValidateStep?validationId=<id>` scores the pending step named by `stepId`. The initial step already contains its answer; for a follow-up step the request also carries `userAnswer`.
 3. If the LLM asks a follow-up question, BusinessService stores it as the next pending step and returns it as `nextInquiry` together with `nextStepId`. Otherwise the step is final and the validation is completed.
-4. `GET GetValidationDetails?validationId=<id>` returns the validation with all steps in order, including a pending one. `GET GetValidationsForUser` lists the user's validations.
+4. `GET GetValidationDetails?validationId=<id>` returns the validation with all steps in order, including a pending one.
 
 Follow-up inquiries are server state. The client sends only the step ID and the answer, and BusinessService reads the inquiry from the stored step, so a client cannot submit its own inquiry text. The answer, its score, and the next pending step are saved together after successful scoring:
 
@@ -213,6 +228,7 @@ Follow-up inquiries are server state. The client sends only the step ID and the 
 | Unknown validation or step, or one that belongs to another user | `404` |
 | Answer sent for the initial step, or no answer for a follow-up step | `400` |
 | Step already scored (for example a retry after a lost response), or validation completed | `409` |
+| Request budget of the user is used up | `429` with a `Retry-After` header, nothing is stored and the request can be repeated later |
 | Scoring fails, or a non-final result contains no follow-up inquiry | `502`, nothing is stored and the step can be retried |
 | Scoring does not answer in time | `504`, nothing is stored and the step can be retried |
 
@@ -231,7 +247,16 @@ Calls to the Perplexity API run through the standard resilience pipeline of `Mic
 
 `ValidationScoringService` also limits the output of a response with `Perplexity:MaxOutputTokens` (default 4000) and rejects a response whose status is not `completed`, for example one that was cut off at this limit.
 
-The limits are ordered from the inside out: the 80 seconds of an LLM call stay below the 100 seconds that `BusinessService` waits for `ValidationScoringService`, and nginx waits 180 seconds for `BusinessService`, because scoring one step calls the LLM twice. nginx gives up after 5 seconds when it cannot connect to `BusinessService` at all. A timeout reaches the client as `504`, every other failure of a downstream service as `502`.
+The limits are ordered from the inside out, so that an inner limit always ends a call before the outer one:
+
+| Waiting component | Limit | Covers |
+|---|---|---|
+| `BusinessService` for one call to `ValidationScoringService` | 100 s | the 80 s of an LLM call |
+| `BusinessService` for one call to `ClaimMemoryService` | 35 s | the 30 s of an embeddings call |
+| `BusinessService` for all claim memory writes after a scored step | 35 s together | several calls in a row |
+| nginx for `BusinessService` | 300 s | one step: two LLM calls, one claim search, and the writes, at most 270 s |
+
+The two limits for the claim memory come from `ClaimMemory:TimeoutSeconds`. A search or write that exceeds them is logged and skipped, and the step is scored without it. nginx gives up after 5 seconds when it cannot connect to `BusinessService` at all. A timeout reaches the client as `504`, every other failure of a downstream service as `502`.
 
 ## API Client Generation
 

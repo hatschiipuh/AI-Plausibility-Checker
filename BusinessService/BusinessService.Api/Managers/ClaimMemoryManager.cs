@@ -108,6 +108,11 @@ public sealed class ClaimMemoryManager(
         ClaimMemoryContext context, Guid validationId, Guid stepId,
         Scoring.VSScoreStepResponse response, CancellationToken cancellationToken)
     {
+        // The step is already saved and the user waits only for these writes, so they share one time
+        // limit. Writes that it cuts off are logged and skipped like any other failed write.
+        using var writeLimit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        writeLimit.CancelAfter(TimeSpan.FromSeconds(settings.Value.TimeoutSeconds));
+
         var create = new List<Memory.ClaimModel>();
         var judgments = response.PairJudgments?.ToList() ?? [];
         for (var index = 0; index < context.Claims.Count; index++)
@@ -151,7 +156,7 @@ public sealed class ClaimMemoryManager(
             if (selected.Verdict == Scoring.VSClaimVerdict.Same)
             {
                 await TryWriteAsync(() => memoryClient.SeenAsync(
-                    new Memory.SeenRequest { Id = selected.Candidate.Id }, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    new Memory.SeenRequest { Id = selected.Candidate.Id }, writeLimit.Token), cancellationToken).ConfigureAwait(false);
             }
             else if (selected.Verdict == Scoring.VSClaimVerdict.Updated)
             {
@@ -159,7 +164,7 @@ public sealed class ClaimMemoryManager(
                 {
                     ExistingClaimId = selected.Candidate.Id,
                     Claim = claim
-                }, cancellationToken), cancellationToken).ConfigureAwait(false);
+                }, writeLimit.Token), cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -170,13 +175,13 @@ public sealed class ClaimMemoryManager(
         if (create.Count > 0)
         {
             await TryWriteAsync(() => memoryClient.CreateAsync(
-                new Memory.CreateRequest { Claims = create }, cancellationToken), cancellationToken).ConfigureAwait(false);
+                new Memory.CreateRequest { Claims = create }, writeLimit.Token), cancellationToken).ConfigureAwait(false);
         }
 
         if (response.IsFinal && response.Score < settings.Value.RefuteScoreThreshold)
         {
             await TryWriteAsync(() => memoryClient.RefuteByValidationAsync(
-                new Memory.RefuteByValidationRequest { ValidationId = validationId }, cancellationToken), cancellationToken).ConfigureAwait(false);
+                new Memory.RefuteByValidationRequest { ValidationId = validationId }, writeLimit.Token), cancellationToken).ConfigureAwait(false);
         }
     }
 

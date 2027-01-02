@@ -18,15 +18,6 @@ public static partial class ValidationMapper
     [MapProperty(nameof(Validation.Steps), nameof(ValidationDetailsModel.Steps), Use = nameof(ToStepModels))]
     public static partial ValidationDetailsModel ToDetailsModel(Validation validation);
 
-    // Translated to SQL by EF Core, so only the mapped columns are loaded.
-    public static partial IQueryable<ValidationListItemModel> ProjectToListItemModels(this IQueryable<Validation> validations);
-
-    [MapperIgnoreSource(nameof(Validation.UserId))]
-    [MapperIgnoreSource(nameof(Validation.User))]
-    [MapperIgnoreSource(nameof(Validation.InitialAnswer))]
-    [MapperIgnoreSource(nameof(Validation.Steps))]
-    private static partial ValidationListItemModel ToListItemModel(Validation validation);
-
     [MapperIgnoreSource(nameof(ValidationStep.ValidationId))]
     [MapperIgnoreSource(nameof(ValidationStep.Validation))]
     [MapperIgnoreSource(nameof(ValidationStep.Sequence))]

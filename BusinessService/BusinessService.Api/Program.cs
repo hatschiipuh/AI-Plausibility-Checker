@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using BusinessService.Api.Clients.ClaimMemoryService;
@@ -21,6 +22,7 @@ var connectionString = builder.Configuration.GetConnectionString("Business") ?? 
 
 builder.Services.AddHttpClient();
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();
 builder.Services.AddEndpointsApiExplorer();
 
 // add swagger with auth scheme JWT
@@ -85,8 +87,11 @@ builder.Services.AddOptions<AuthRateLimitSettings>()
     .Bind(builder.Configuration.GetSection("AuthRateLimit"))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+builder.Services.AddOptions<ValidationRateLimitSettings>()
+    .Bind(builder.Configuration.GetSection("ValidationRateLimit"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
-// Slows down password guessing and mass registration. The limit applies per client address.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -100,11 +105,27 @@ builder.Services.AddRateLimiter(options =>
 
         return ValueTask.CompletedTask;
     };
+
+    // Slows down password guessing and mass registration. The limit applies per client address.
     options.AddPolicy(AuthRateLimitSettings.PolicyName, httpContext =>
     {
         var settings = httpContext.RequestServices.GetRequiredService<IOptions<AuthRateLimitSettings>>().Value;
         return RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = settings.PermitLimit,
+                Window = TimeSpan.FromSeconds(settings.WindowSeconds),
+                QueueLimit = 0
+            });
+    });
+
+    // Bounds the LLM and embedding calls that one account can cause. The limit applies per user.
+    options.AddPolicy(ValidationRateLimitSettings.PolicyName, httpContext =>
+    {
+        var settings = httpContext.RequestServices.GetRequiredService<IOptions<ValidationRateLimitSettings>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = settings.PermitLimit,
@@ -166,9 +187,11 @@ builder.Services.AddScoped<IValidationScoringServiceClient>(sp =>
 
 var claimMemoryBaseUrl = builder.Configuration["ClaimMemoryService:BaseUrl"]
     ?? throw new InvalidOperationException("Missing config: ClaimMemoryService:BaseUrl");
-builder.Services.AddHttpClient("ClaimMemoryService", client =>
+builder.Services.AddHttpClient("ClaimMemoryService", (services, client) =>
 {
+    var settings = services.GetRequiredService<IOptions<ClaimMemorySettings>>().Value;
     client.BaseAddress = new Uri(claimMemoryBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
 });
 builder.Services.AddScoped<IClaimMemoryServiceClient>(sp =>
 {
@@ -205,12 +228,18 @@ if (reverseProxySettings.TrustForwardedHeaders)
     app.UseForwardedHeaders();
 }
 
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// After the authentication, because the validation policy is keyed by the user of the token.
+app.UseRateLimiter();
 
 app.UseHttpsRedirection();
 
 app.MapControllers();
+
+// Reports only that the service itself runs. A neighbouring service or the LLM provider that is
+// down must not mark this one as unhealthy.
+app.MapHealthChecks("/health");
 
 app.Run();

@@ -59,7 +59,8 @@ public sealed class AccountDeletionTests
 
         // The token has not expired, but its account is gone.
         using var me = await client.GetAsync("/api/Auth/me");
-        using var list = await client.GetAsync("/api/BusinessService/Validations/GetValidationsForUser");
+        using var details = await client.GetAsync(
+            $"/api/BusinessService/Validations/GetValidationDetails?validationId={Guid.NewGuid()}");
         using var create = await client.PostAsJsonAsync(
             "/api/BusinessService/Validations/CreateValidation",
             new { question = "Where do you live?", initialAnswer = "In Germany." });
@@ -68,7 +69,7 @@ public sealed class AccountDeletionTests
         Assert.Equal(HttpStatusCode.OK, before.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.All(
-            new[] { me, list, create, deleteAgain },
+            new[] { me, details, create, deleteAgain },
             response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
         Assert.Single(app.ClaimMemoryService.Requests);
     }

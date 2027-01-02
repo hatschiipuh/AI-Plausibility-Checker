@@ -3,8 +3,10 @@ using System.Security.Claims;
 using BusinessService.Api.Contracts;
 using BusinessService.Api.Extensions;
 using BusinessService.Api.Managers;
+using BusinessService.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BusinessService.Api.Controllers;
 
@@ -22,6 +24,7 @@ public sealed class BusinessServiceController : ControllerBase
     }
 
     [HttpPost("Validations/CreateValidation")]
+    [EnableRateLimiting(ValidationRateLimitSettings.PolicyName)]
     public Task<ActionResult<ValidationModel>> CreateValidationAsync([FromBody] CreateValidationRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
@@ -30,17 +33,6 @@ public sealed class BusinessServiceController : ControllerBase
         }
 
         return ExecuteAsync(() => manager.CreateValidationAsync(currentUserId, request, cancellationToken));
-    }
-
-    [HttpGet("Validations/GetValidationsForUser")]
-    public Task<ActionResult<IReadOnlyList<ValidationListItemModel>>> GetValidationsForCurrentUserAsync(CancellationToken cancellationToken)
-    {
-        if (!TryGetCurrentUserId(out var currentUserId))
-        {
-            return Task.FromResult<ActionResult<IReadOnlyList<ValidationListItemModel>>>(Unauthorized());
-        }
-
-        return ExecuteAsync(() => manager.GetValidationsForCurrentUserAsync(currentUserId, cancellationToken));
     }
 
     [HttpGet("Validations/GetValidationDetails")]
@@ -55,6 +47,7 @@ public sealed class BusinessServiceController : ControllerBase
     }
 
     [HttpPost("Validations/ValidateStep")]
+    [EnableRateLimiting(ValidationRateLimitSettings.PolicyName)]
     public Task<ActionResult<ValidateStepResponse>> ValidateStepAsync([FromQuery] Guid validationId, [FromBody] ValidateStepRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))

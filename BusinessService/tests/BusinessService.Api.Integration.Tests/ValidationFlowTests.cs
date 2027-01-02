@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace BusinessService.Api.Integration.Tests;
@@ -27,12 +28,35 @@ public sealed class ValidationFlowTests
         await using var app = new BusinessServiceApp();
         var client = app.CreateAnonymousClient();
 
-        using var list = await client.GetAsync($"{Validations}/GetValidationsForUser");
+        using var details = await client.GetAsync($"{Validations}/GetValidationDetails?validationId={Guid.NewGuid()}");
         using var create = await client.PostAsJsonAsync(
             $"{Validations}/CreateValidation", new { question = "Where do you live?", initialAnswer = "In Germany." });
 
-        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, details.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnswersTheHealthCheckWithoutTokenAndWithoutDownstreamServices()
+    {
+        await using var app = new BusinessServiceApp();
+        var client = app.CreateAnonymousClient();
+
+        using var response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(app.ScoringService.Requests);
+        Assert.Empty(app.ClaimMemoryService.Requests);
+    }
+
+    [Fact]
+    public async Task LimitsTheCallsToTheClaimMemoryWithTheConfiguredTimeout()
+    {
+        await using var app = new BusinessServiceApp();
+
+        using var client = app.Services.GetRequiredService<IHttpClientFactory>().CreateClient("ClaimMemoryService");
+
+        Assert.Equal(TimeSpan.FromSeconds(35), client.Timeout);
     }
 
     [Fact]
@@ -73,12 +97,6 @@ public sealed class ValidationFlowTests
         Assert.True(steps[1].GetProperty("isFinal").GetBoolean());
         Assert.EndsWith("Z", details.RootElement.GetProperty("createdAt").GetString());
         Assert.All(steps, step => Assert.EndsWith("Z", step.GetProperty("createdAt").GetString()));
-
-        using var list = await ReadJsonAsync(
-            await client.GetAsync($"{Validations}/GetValidationsForUser"), HttpStatusCode.OK);
-        var item = Assert.Single(list.RootElement.EnumerateArray());
-        Assert.True(item.GetProperty("isCompleted").GetBoolean());
-        Assert.EndsWith("Z", item.GetProperty("createdAt").GetString());
 
         // The scoring service receives the conversation with the inquiry that the server stored.
         using var scoringRequest = JsonDocument.Parse(app.ScoringService.RequestsTo("/score-step").Last().Body);
@@ -241,13 +259,57 @@ public sealed class ValidationFlowTests
 
         using var details = await otherUser.GetAsync($"{Validations}/GetValidationDetails?validationId={validationId}");
         using var score = await ValidateStepAsync(otherUser, validationId, new { stepId });
-        using var list = await ReadJsonAsync(
-            await otherUser.GetAsync($"{Validations}/GetValidationsForUser"), HttpStatusCode.OK);
 
         Assert.Equal(HttpStatusCode.NotFound, details.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, score.StatusCode);
-        Assert.Empty(list.RootElement.EnumerateArray());
         Assert.Empty(app.ScoringService.Requests);
+    }
+
+    [Fact]
+    public async Task LimitsTheValidationRequestsOfAUser()
+    {
+        await using var app = new BusinessServiceApp { ValidationPermitLimit = 2 };
+        app.ScoringService.Respond = request => StubHttpMessageHandler.Json(
+            request.Path.EndsWith("/extract-claims", StringComparison.Ordinal) ? NoClaims : FollowUpScore);
+        var client = await app.CreateClientForNewUserAsync();
+        using var validation = await CreateValidationAsync(client);
+        var validationId = validation.RootElement.GetProperty("id").GetGuid();
+        var initialStepId = validation.RootElement.GetProperty("pendingStepId").GetGuid();
+        using var score = await ReadJsonAsync(
+            await ValidateStepAsync(client, validationId, new { stepId = initialStepId }), HttpStatusCode.OK);
+        var followUpStepId = score.RootElement.GetProperty("nextStepId").GetGuid();
+        var scoringRequests = app.ScoringService.Requests.Count();
+
+        using var rejectedStep = await ValidateStepAsync(
+            client, validationId, new { stepId = followUpStepId, userAnswer = "In Berlin." });
+        using var rejectedCreation = await client.PostAsJsonAsync(
+            $"{Validations}/CreateValidation", new { question = "Where do you live?", initialAnswer = "In Germany." });
+        using var details = await client.GetAsync($"{Validations}/GetValidationDetails?validationId={validationId}");
+
+        // Creating and scoring share the budget. A rejected request never reaches the LLM, and reading stays possible.
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejectedStep.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejectedCreation.StatusCode);
+        Assert.InRange(rejectedStep.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 3_600);
+        Assert.Equal(scoringRequests, app.ScoringService.Requests.Count());
+        Assert.Equal(HttpStatusCode.OK, details.StatusCode);
+    }
+
+    [Fact]
+    public async Task CountsTheValidationRequestsOfEachUserSeparately()
+    {
+        await using var app = new BusinessServiceApp { ValidationPermitLimit = 1 };
+        var firstUser = await app.CreateClientForNewUserAsync();
+        var secondUser = await app.CreateClientForNewUserAsync();
+        var request = new { question = "Where do you live?", initialAnswer = "In Germany." };
+
+        // Both users share one client address, so only the user of the token can tell them apart.
+        using var first = await firstUser.PostAsJsonAsync($"{Validations}/CreateValidation", request);
+        using var rejected = await firstUser.PostAsJsonAsync($"{Validations}/CreateValidation", request);
+        using var second = await secondUser.PostAsJsonAsync($"{Validations}/CreateValidation", request);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
     }
 
     private static async Task<JsonDocument> CreateValidationAsync(HttpClient client) =>

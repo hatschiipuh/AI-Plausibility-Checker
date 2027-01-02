@@ -13,6 +13,18 @@ public sealed class ClaimMemoryApiTests
     private const string ClaimText = "The user lives in Berlin.";
 
     [Fact]
+    public async Task AnswersTheHealthCheckWithoutCredentials()
+    {
+        await using var app = new ClaimMemoryApp();
+        var client = app.CreateAnonymousClient();
+
+        using var response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(app.Perplexity.Requests);
+    }
+
+    [Fact]
     public async Task RejectsRequestsWithoutValidCredentials()
     {
         await using var app = new ClaimMemoryApp();

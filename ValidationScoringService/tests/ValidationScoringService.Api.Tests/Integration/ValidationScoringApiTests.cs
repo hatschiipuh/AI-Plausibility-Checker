@@ -44,6 +44,18 @@ public sealed class ValidationScoringApiTests
         Assert.Equal("json_schema", agentRequest.RootElement.GetProperty("response_format").GetProperty("type").GetString());
     }
 
+    [Fact]
+    public async Task AnswersTheHealthCheckWithoutTheServiceKey()
+    {
+        await using var app = new ValidationScoringApp();
+        var client = app.CreateHttpsClient(apiKey: null);
+
+        using var response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(app.Perplexity.Requests);
+    }
+
     [Theory]
     [InlineData(ScoreStep, null)]
     [InlineData(ScoreStep, "wrong-key")]
