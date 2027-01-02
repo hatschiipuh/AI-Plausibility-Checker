@@ -31,6 +31,8 @@ ClientApp --HTTP/JWT--> BusinessService --HTTP/API key--> ValidationScoringServi
 
 <img alt="System architecture" src="SystemArchitecture.png" />
 
+The image is rendered from `SystemArchitecture.svg`; change the SVG and render the PNG again instead of editing the PNG.
+
 Claim texts and the original answers they were extracted from, including permitted health information or statements about other people, are sent to Perplexity. ClaimMemoryService stores only a reference to the source step; the original wording stays in BusinessService. Embeddings remain inside ClaimMemoryService. Claim memory is optional during scoring; account deletion requires successful claim deletion. Synchronization between steps and account deletion assumes a single BusinessService instance.
 
 ## Prerequisites

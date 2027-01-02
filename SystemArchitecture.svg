@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1135" viewBox="0 0 1700 1135" font-family="Lato, 'Liberation Sans', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d3f8f"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1d3f8f" flood-opacity="0.12"/>
+    </filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7faff"/>
+      <stop offset="1" stop-color="#eef3fb"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1700" height="1135" fill="url(#bg)"/>
+  <text x="850" y="95" text-anchor="middle" font-size="46" font-weight="700" fill="#10275e">AI Plausibility Checker — System Architecture</text>
+
+  <!-- Docker Compose -->
+  <rect x="200" y="165" width="1240" height="925" rx="18" fill="#f3f7fd" stroke="#a9c3ea" stroke-width="2"/>
+  <text x="228" y="210" font-size="27" font-weight="700" fill="#10275e">Docker Compose</text>
+
+  <!-- backend network -->
+  <rect x="815" y="228" width="595" height="777" rx="14" fill="#eaf1fc" fill-opacity="0.6" stroke="#7fa7e6" stroke-width="2" stroke-dasharray="9 7"/>
+  <text x="1112" y="1030" text-anchor="middle" font-size="16" font-weight="700" fill="#3f6fc4">backend network · internal to Docker Compose</text>
+
+  <!-- User / Browser -->
+  <g transform="translate(35,300)">
+    <rect x="0" y="0" width="110" height="80" rx="8" fill="#fff" stroke="#10275e" stroke-width="4"/>
+    <line x1="0" y1="22" x2="110" y2="22" stroke="#10275e" stroke-width="4"/>
+    <circle cx="14" cy="11" r="3.5" fill="#10275e"/><circle cx="26" cy="11" r="3.5" fill="#10275e"/><circle cx="38" cy="11" r="3.5" fill="#10275e"/>
+  </g>
+  <text x="90" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#10275e">User / Browser</text>
+
+  <!-- ClientApp -->
+  <g filter="url(#shadow)"><rect x="235" y="250" width="200" height="200" rx="12" fill="#fff" stroke="#18a89b" stroke-width="3"/></g>
+  <path d="M335,272 l26,9 -4,36 -22,12 -22,-12 -4,-36 z" fill="#18a89b"/>
+  <text x="335" y="312" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">A</text>
+  <text x="335" y="358" text-anchor="middle" font-size="23" font-weight="700" fill="#10275e">ClientApp</text>
+  <text x="335" y="385" text-anchor="middle" font-size="16" fill="#2b3f66">Angular 22 · Nginx</text>
+  <rect x="285" y="403" width="100" height="30" rx="8" fill="#d3f1ed"/>
+  <text x="335" y="424" text-anchor="middle" font-size="16" font-weight="600" fill="#10275e">host :4200</text>
+
+  <!-- BusinessService -->
+  <g filter="url(#shadow)"><rect x="525" y="250" width="215" height="200" rx="12" fill="#fff" stroke="#6b4fd8" stroke-width="3"/></g>
+  <g transform="translate(632,295)" fill="#6b4fd8">
+    <circle r="15"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(45)"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(90)"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(135)"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(180)"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(225)"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(270)"/>
+    <rect x="-5" y="-23" width="10" height="12" rx="2" transform="rotate(315)"/>
+    <circle r="6" fill="#fff"/>
+  </g>
+  <text x="632" y="350" text-anchor="middle" font-size="22" font-weight="700" fill="#10275e">BusinessService</text>
+  <text x="632" y="376" text-anchor="middle" font-size="16" fill="#2b3f66">ASP.NET Core 10</text>
+  <text x="632" y="397" text-anchor="middle" font-size="16" fill="#2b3f66">Auth · JWT · Validations</text>
+  <rect x="557" y="408" width="150" height="30" rx="8" fill="#e6e0fb"/>
+  <text x="632" y="429" text-anchor="middle" font-size="16" font-weight="600" fill="#10275e">container :8080</text>
+
+  <!-- business.db -->
+  <g filter="url(#shadow)"><rect x="480" y="590" width="205" height="200" rx="12" fill="#fff" stroke="#2a7de1" stroke-width="3"/></g>
+  <g transform="translate(582,612)" fill="none" stroke="#1d3f8f" stroke-width="4">
+    <ellipse cx="0" cy="8" rx="28" ry="9"/>
+    <path d="M-28,8 v40 a28,9 0 0 0 56,0 v-40"/>
+    <path d="M-28,28 a28,9 0 0 0 56,0"/>
+  </g>
+  <text x="582" y="698" text-anchor="middle" font-size="22" font-weight="700" fill="#10275e">SQLite</text>
+  <text x="582" y="722" text-anchor="middle" font-size="17" fill="#2b3f66">business.db</text>
+  <rect x="502" y="740" width="160" height="30" rx="8" fill="#dfeafb"/>
+  <text x="582" y="761" text-anchor="middle" font-size="15" font-weight="600" fill="#10275e">volume: business-data</text>
+
+  <!-- ValidationScoringService -->
+  <g filter="url(#shadow)"><rect x="850" y="250" width="300" height="200" rx="12" fill="#fff" stroke="#5b50d6" stroke-width="3"/></g>
+  <g transform="translate(1000,293)" stroke="#5b50d6" stroke-width="3.5" fill="#fff">
+    <line x1="-18" y1="-8" x2="0" y2="12"/><line x1="18" y1="-8" x2="0" y2="12"/><line x1="-18" y1="-8" x2="18" y2="-8"/>
+    <line x1="0" y1="12" x2="0" y2="-20"/>
+    <circle cx="-18" cy="-8" r="6"/><circle cx="18" cy="-8" r="6"/><circle cx="0" cy="12" r="6"/><circle cx="0" cy="-20" r="6"/>
+  </g>
+  <text x="1000" y="350" text-anchor="middle" font-size="22" font-weight="700" fill="#10275e">ValidationScoringService</text>
+  <text x="1000" y="376" text-anchor="middle" font-size="16" fill="#2b3f66">ASP.NET Core 10</text>
+  <text x="1000" y="397" text-anchor="middle" font-size="16" fill="#2b3f66">LLM scoring · claim extraction</text>
+  <rect x="888" y="408" width="224" height="30" rx="8" fill="#e4e2fa"/>
+  <text x="1000" y="429" text-anchor="middle" font-size="15" font-weight="600" fill="#10275e">container :8080 · internal only</text>
+
+  <!-- ClaimMemoryService -->
+  <g filter="url(#shadow)"><rect x="850" y="530" width="300" height="200" rx="12" fill="#fff" stroke="#e0782b" stroke-width="3"/></g>
+  <g transform="translate(1000,573)" fill="#e0782b">
+    <circle cx="-22" cy="6" r="5"/><circle cx="-8" cy="-12" r="5"/><circle cx="6" cy="10" r="5"/><circle cx="-14" cy="20" r="5"/>
+    <circle cx="14" cy="-6" r="12" fill="none" stroke="#e0782b" stroke-width="4"/>
+    <line x1="23" y1="3" x2="33" y2="13" stroke="#e0782b" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text x="1000" y="630" text-anchor="middle" font-size="22" font-weight="700" fill="#10275e">ClaimMemoryService</text>
+  <text x="1000" y="656" text-anchor="middle" font-size="16" fill="#2b3f66">ASP.NET Core 10 · EF Core</text>
+  <text x="1000" y="677" text-anchor="middle" font-size="16" fill="#2b3f66">Claims · embeddings · similarity search</text>
+  <rect x="888" y="688" width="224" height="30" rx="8" fill="#fbe7d8"/>
+  <text x="1000" y="709" text-anchor="middle" font-size="15" font-weight="600" fill="#10275e">container :8080 · internal only</text>
+
+  <!-- claimmemory.db -->
+  <g filter="url(#shadow)"><rect x="897" y="805" width="205" height="185" rx="12" fill="#fff" stroke="#2a7de1" stroke-width="3"/></g>
+  <g transform="translate(1000,822)" fill="none" stroke="#1d3f8f" stroke-width="4">
+    <ellipse cx="0" cy="8" rx="28" ry="9"/>
+    <path d="M-28,8 v40 a28,9 0 0 0 56,0 v-40"/>
+    <path d="M-28,28 a28,9 0 0 0 56,0"/>
+  </g>
+  <text x="1000" y="905" text-anchor="middle" font-size="22" font-weight="700" fill="#10275e">SQLite</text>
+  <text x="1000" y="928" text-anchor="middle" font-size="17" fill="#2b3f66">claimmemory.db</text>
+  <rect x="910" y="945" width="180" height="30" rx="8" fill="#dfeafb"/>
+  <text x="1000" y="966" text-anchor="middle" font-size="15" font-weight="600" fill="#10275e">volume: claim-memory-data</text>
+
+  <!-- External APIs -->
+  <g filter="url(#shadow)"><rect x="1490" y="285" width="190" height="130" rx="12" fill="#fff" stroke="#2a7de1" stroke-width="3"/></g>
+  <path d="M1562,350 a14,14 0 0 1 4,-27 a20,20 0 0 1 37,4 a12,12 0 0 1 3,23 z" fill="none" stroke="#2a7de1" stroke-width="4" stroke-linejoin="round"/>
+  <text x="1585" y="380" text-anchor="middle" font-size="18" font-weight="700" fill="#10275e">Perplexity</text>
+  <text x="1585" y="402" text-anchor="middle" font-size="18" font-weight="700" fill="#10275e">Agent API</text>
+
+  <g filter="url(#shadow)"><rect x="1490" y="565" width="190" height="130" rx="12" fill="#fff" stroke="#2a7de1" stroke-width="3"/></g>
+  <path d="M1562,630 a14,14 0 0 1 4,-27 a20,20 0 0 1 37,4 a12,12 0 0 1 3,23 z" fill="none" stroke="#2a7de1" stroke-width="4" stroke-linejoin="round"/>
+  <text x="1585" y="660" text-anchor="middle" font-size="18" font-weight="700" fill="#10275e">Perplexity</text>
+  <text x="1585" y="682" text-anchor="middle" font-size="18" font-weight="700" fill="#10275e">Embeddings API</text>
+
+  <!-- Arrows -->
+  <g stroke="#1d3f8f" stroke-width="3" fill="none">
+    <line x1="152" y1="340" x2="231" y2="340" marker-end="url(#arrow)"/>
+    <line x1="435" y1="340" x2="521" y2="340" marker-end="url(#arrow)"/>
+    <line x1="740" y1="330" x2="846" y2="330" marker-end="url(#arrow)"/>
+    <path d="M700,450 V630 H846" marker-end="url(#arrow)"/>
+    <line x1="582" y1="454" x2="582" y2="586" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <line x1="1000" y1="734" x2="1000" y2="801" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <line x1="1150" y1="350" x2="1486" y2="350" marker-end="url(#arrow)"/>
+    <line x1="1150" y1="630" x2="1486" y2="630" marker-end="url(#arrow)"/>
+  </g>
+  <g font-size="17" font-weight="700" fill="#1d3f8f" text-anchor="middle">
+    <text x="478" y="326">/api · JWT</text>
+    <text x="779" y="300">REST</text>
+    <text x="779" y="321">API key</text>
+    <text x="757" y="616">REST · JWT</text>
+    <text x="1275" y="336">HTTPS</text>
+    <text x="1275" y="616">HTTPS</text>
+  </g>
+
+  <text x="820" y="1072" text-anchor="middle" font-size="16" fill="#5a6f96">Only ClientApp is published on a host port · the three services authenticate their callers</text>
+</svg>
