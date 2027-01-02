@@ -33,6 +33,7 @@
               "@fontsource/roboto/400.css",
               "@fontsource/roboto/500.css",
               "@fontsource/roboto/700.css",
+              "material-icons/iconfont/filled.css",
               "src/styles.scss"
             ]
           },
@@ -50,7 +51,15 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              }
             },
             "development": {
               "optimization": false,

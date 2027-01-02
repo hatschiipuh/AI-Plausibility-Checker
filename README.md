@@ -19,7 +19,7 @@ The repo consists of four independent sub-projects:
 | `BusinessService` | Core domain "Validation" including authentication (register/login/JWT), ownership management, persistence | ASP.NET Core 10 Web API, EF Core (SQLite) |
 | `ValidationScoringService` | Encapsulates the LLM integration (Perplexity Agent API), performs the actual scoring/evaluation | ASP.NET Core 10 Web API |
 | `ClaimMemoryService` | Stores user claims, creates embeddings, and searches for related claims | ASP.NET Core 10 Web API, EF Core (SQLite) |
-| `ClientApp` | Single-page frontend with login, account management, and the validation flow | Angular 22 (standalone components, signals), Angular Material |
+| `ClientApp` | Single-page frontend with login, account management, and the validation flow | Angular 22 (standalone components, `OnPush`), Angular Material |
 
 `BusinessService` calls `ValidationScoringService` and `ClaimMemoryService` over REST. The scoring service extracts and compares claims; the memory service stores them and searches embeddings. `ClientApp` talks exclusively to `BusinessService` (via a generated NSwag client) and authenticates using JWT. `BusinessService` passes the user's JWT on to `ClaimMemoryService` and authenticates itself to `ValidationScoringService` with a shared service key; see [Authentication](#authentication).
 
@@ -142,6 +142,12 @@ npm start
 
 Opens at `http://localhost:4200`. Requests to `/api` are forwarded via the dev proxy (`proxy.conf.json`) to `BusinessService` (`https://localhost:5030`).
 
+State that several components share lives in `AuthService` as signals. `AppComponent` keeps the state of the validation flow in plain fields and marks itself for change detection after each asynchronous change.
+
+The access token is kept in `localStorage`. A `401` for a request that carried it ends the session: the token is removed and the page says that the session has expired. Any other failure while the stored login is restored on page load, for example while `BusinessService` is down, keeps the token; the page then offers to try again.
+
+The Compose setup serves the built app through nginx with a Content Security Policy that allows scripts, fonts, and requests only from its own origin, so fonts and icons are bundled from npm packages instead of a CDN. nginx also sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`. It sets no `Strict-Transport-Security` header, because it serves plain HTTP; that header belongs to the proxy that terminates TLS in front of it. The development server (`npm start`) sends none of these headers.
+
 ## Tests
 
 ```bash
@@ -225,7 +231,7 @@ Calls to the Perplexity API run through the standard resilience pipeline of `Mic
 
 `ValidationScoringService` also limits the output of a response with `Perplexity:MaxOutputTokens` (default 4000) and rejects a response whose status is not `completed`, for example one that was cut off at this limit.
 
-The limits are ordered from the inside out: the 80 seconds of an LLM call stay below the 100 seconds that `BusinessService` waits for `ValidationScoringService`, and nginx waits 180 seconds for `BusinessService`, because scoring one step calls the LLM twice. A timeout reaches the client as `504`, every other failure of a downstream service as `502`.
+The limits are ordered from the inside out: the 80 seconds of an LLM call stay below the 100 seconds that `BusinessService` waits for `ValidationScoringService`, and nginx waits 180 seconds for `BusinessService`, because scoring one step calls the LLM twice. nginx gives up after 5 seconds when it cannot connect to `BusinessService` at all. A timeout reaches the client as `504`, every other failure of a downstream service as `502`.
 
 ## API Client Generation
 

@@ -5,8 +5,24 @@
 </mat-toolbar>
 
 <div class="page-container">
-  @if (isBusy) {
+  @if (isBusy || authService.isRestoringSession()) {
     <mat-progress-bar mode="indeterminate" aria-label="Processing request"></mat-progress-bar>
+  }
+
+  @if (sessionNoticeMessage(); as notice) {
+    <section class="request-error" aria-label="Session notice">
+      <p role="alert">{{ notice }}</p>
+      @if (authService.sessionNotice() === 'unavailable') {
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="authService.isRestoringSession()"
+          (click)="authService.restoreSession()"
+        >
+          Try again
+        </button>
+      }
+    </section>
   }
 
   @if (errorMessage) {
