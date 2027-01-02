@@ -22,6 +22,13 @@ updates:
       nuget-major:
         group-by: dependency-name
         update-types: [major]
+        # Dependabot also applies a group with group-by to packages that already joined an earlier
+        # group. Without this list every test package gets a second pull request.
+        exclude-patterns:
+          - coverlet.collector
+          - Microsoft.NET.Test.Sdk
+          - Moq
+          - "xunit*"
     ignore:
       # The major version of these packages follows .NET itself, which is upgraded on purpose.
       - dependency-name: "Microsoft.AspNetCore.*"
